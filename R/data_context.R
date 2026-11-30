@@ -467,11 +467,32 @@ dc_print <- function(self, private) {
 #'
 #' @noRd
 as_data_context <- function(x, call = rlang::caller_env()) {
+  check_data_context(x, call = call)
   if (is.null(x) || inherits(x, "data_context")) {
     return(x)
   }
-  if (inherits_connector_class(x, "connectors")) {
-    return(data_context$new(x))
+  data_context$new(x)
+}
+
+#' Check the type of the `data_context` argument
+#'
+#' @description
+#' Checks the type only and builds nothing. Building a `data_context` queries
+#' every data source and can be slow, so callers check early and build late
+#' (see [as_data_context()]).
+#'
+#' @inheritParams as_data_context
+#'
+#' @return `x`, invisibly. Errors if `x` is not a valid `data_context` input.
+#'
+#' @noRd
+check_data_context <- function(x, call = rlang::caller_env()) {
+  if (
+    is.null(x) ||
+      inherits(x, "data_context") ||
+      inherits_connector_class(x, "connectors")
+  ) {
+    return(invisible(x))
   }
   # connector::connect() returns this when the YAML holds several configs.
   # It is a list of connectors objects, one per config name.
@@ -490,7 +511,7 @@ as_data_context <- function(x, call = rlang::caller_env()) {
   # A single connection, e.g. from connector::connector_fs(). It has no
   # datasource name, so mighty can't tell whether it holds SDTM, ADaM or
   # metadata tables.
-  if (inherits(x, "Connector")) {
+  if (inherits_connector_class(x, "Connector")) {
     cli::cli_abort(
       c(
         "{.arg data_context} must be a named set of connectors, not a single connector.",

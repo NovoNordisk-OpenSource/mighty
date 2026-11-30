@@ -971,3 +971,42 @@ columns:
     error = TRUE
   )
 })
+
+test_that("data_context is built after the specs are processed", {
+  yml <- "
+id: ADSL
+label: Subject Level Analysis Dataset
+class: SUBJECT LEVEL ANALYSIS DATASET
+structure: One record per subject
+keys: [USUBJID]
+population:
+  base:
+    - domain: DM
+      depends:
+        - NA
+      filter: NA
+  global:
+    - filter: NA
+      depends:
+        - NA
+
+columns:
+  - id: USUBJID
+
+"
+  ui_data <- setup_study_dir(list("adsl" = yml))
+  # Stand in for any error raised while processing the specs.
+  local_mocked_bindings(
+    mighty_repos = function(...) stop("Spec processing error"),
+    .package = "mighty.component"
+  )
+  local_mocked_bindings(
+    as_data_context = function(...) stop("data_context was built")
+  )
+  cnt <- structure(list(), class = "connectors")
+
+  expect_error(
+    generate_adam_code(adam_specifications = ui_data, data_context = cnt),
+    "Spec processing error"
+  )
+})
