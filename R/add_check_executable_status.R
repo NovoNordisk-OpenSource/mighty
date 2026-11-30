@@ -805,7 +805,9 @@ update_available_columns_for_action <- function(action, available_cols) {
     output_cols <- data.frame(
       column_name = action$outputs[[1]],
       domain = action$domain,
-      domain_type = classify_data_domains(action$domain)
+      domain_type = classify_data_domains(action$domain),
+      # Produced by this run, not found in the data context
+      datasource = NA_character_
     )
     return(unique(rbind(available_cols, output_cols)))
   }
@@ -888,35 +890,48 @@ add_default_execution_status <- function(actions) {
 }
 
 #' Determine available columns from data context
+#'
+#' @description
+#' Lists every column of every table in the data context.
+#'
+#' `domain_type` comes from the table name (see `classify_data_domains()`), not
+#' from the connector source the table is in. This way the labels match those
+#' given to dependencies. Names that are not valid domain names cannot be
+#' referenced by specs, so they get `NA`.
+#'
+#' `datasource` is the connector source the table was found in. The generated
+#' read code reads the table from that source.
+#'
+#' @return Data frame with columns `column_name`, `domain`, `domain_type`, and
+#'   `datasource`.
 #' @noRd
 determine_available_columns <- function(data_context) {
-  available_cols <- data.frame(
+  empty <- data.frame(
     column_name = character(),
     domain = character(),
-    domain_type = character()
+    domain_type = character(),
+    datasource = character()
   )
 
+  blocks <- list()
   for (datasource in data_context$get_datasource_names()) {
     for (domain in data_context$get_tables(datasource)) {
-      # Label by table name, not datasource name, so the labels match those
-      # given to dependencies by classify_data_domains(). Names that are not
-      # valid domain names cannot be referenced by specs, so they get NA.
-      domain_type <- if (grepl("^[a-zA-Z][a-zA-Z0-9_]+$", domain$name)) {
-        classify_data_domains(domain$name)
-      } else {
-        NA_character_
-      }
-      for (column_name in names(domain$variables)) {
-        available_cols <- rbind(
-          available_cols,
-          data.frame(
-            column_name = column_name,
-            domain = domain$name,
-            domain_type = domain_type
-          )
-        )
-      }
+      column_names <- names(domain$variables)
+      blocks[[length(blocks) + 1L]] <- data.frame(
+        column_name = as.character(column_names),
+        domain = rep(domain$name, length(column_names)),
+        domain_type = rep(NA_character_, length(column_names)),
+        datasource = rep(datasource, length(column_names))
+      )
     }
   }
+  available_cols <- do.call(rbind, c(list(empty), blocks))
+
+  # Classify all table names in one call
+  is_valid <- is_valid_domain_name(available_cols$domain)
+  domain_type <- available_cols$domain_type
+  domain_type[is_valid] <- classify_data_domains(available_cols$domain[is_valid])
+  available_cols$domain_type <- domain_type
+
   available_cols
 }

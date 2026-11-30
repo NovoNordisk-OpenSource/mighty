@@ -220,19 +220,32 @@ is a named list with the following fields:
 | Field | Type | Meaning |
 |-------|------|---------|
 | `domain_name` | character | Source dataset name, uppercase (e.g. `"DM"`, `"ADSL"`). |
-| `data_type` | character | Which connector data source to use: `"sdtm"`, `"adam"`, or `"metadata"`. |
+| `data_type` | character | Name of the connector data source to read from, e.g. `"sdtm"`, `"adam"`, or `"metadata"`. Inserted as `cnt$<data_type>`, so names that are not syntactic R names come wrapped in backticks. |
 | `keep_vars` | character | Column names to select, sorted alphabetically and uppercased. Only used when `is_current_domain` is `FALSE`. Column order in the final dataset is controlled by `keep_vars` in `mighty_write_data`, not by this field. |
 | `is_current_domain` | logical | `TRUE` when the domain being read is the same one being built. When `TRUE`, `keep_vars` should be ignored. |
 
 #### How `data_type` is determined
 
-Domain names are classified using these rules:
+The type of a domain always comes from its name:
 
-| Pattern | `data_type` |
-|---------|-------------|
+| Pattern | Type |
+|---------|------|
 | Two-character names (`DM`, `LB`, `VS`, ...), `RELREC`, `DM_*`, `SUPP*` | `"sdtm"` |
 | Names starting with `AD` (`ADSL`, `ADLB`, ...) | `"adam"` |
 | Names starting with `MD` | `"metadata"` |
+
+The data source to read from is then chosen as follows:
+
+1. Domains built by the study are read from the source named by their type
+   (`"adam"`), because that is where the generated programs write them.
+2. Otherwise, when a `data_context` is given and has the table, the table is
+   read from the source it was found in. If it was found in several sources,
+   the source named by its type wins, then the first source.
+3. Otherwise, the source named by its type is used.
+
+So with a `data_context`, a metadata table stored in the source called `sdtm`
+is read with `cnt$sdtm$read_cnt(...)`. Without a `data_context`, the source
+names in the connector config must match the types.
 
 #### When `is_current_domain` is `TRUE`
 

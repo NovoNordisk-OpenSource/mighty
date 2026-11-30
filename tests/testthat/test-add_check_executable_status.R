@@ -24,6 +24,43 @@ test_that("determine_available_columns labels tables by name, not datasource", {
     actual$domain_type,
     c("sdtm", "sdtm", "adam", "metadata", NA_character_, NA_character_)
   )
+  expect_equal(
+    actual$datasource,
+    c("sdtm", "sdtm", "adam", "md", "other", "other")
+  )
+})
+
+test_that("determine_available_columns returns typed empty columns for an empty data context", {
+  actual <- determine_available_columns(local_fake_data_context(list(
+    sdtm = list()
+  )))
+
+  expect_identical(
+    actual,
+    data.frame(
+      column_name = character(),
+      domain = character(),
+      domain_type = character(),
+      datasource = character()
+    )
+  )
+})
+
+test_that("update_available_columns_for_action adds outputs with no datasource", {
+  available_cols <- determine_available_columns(local_fake_data_context(list(
+    raw = list(DM = "USUBJID")
+  )))
+  action <- data.table::data.table(
+    code_id = "mighty_col_mutate",
+    outputs = list("AGE"),
+    domain = "ADSL",
+    can_execute = TRUE
+  )
+
+  actual <- update_available_columns_for_action(action, available_cols)
+
+  expect_equal(actual$domain, c("DM", "ADSL"))
+  expect_equal(actual$datasource, c("raw", NA_character_))
 })
 
 test_that("Metadata columns in the data context satisfy MD* dependencies", {

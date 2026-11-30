@@ -26,7 +26,8 @@
 #'   Prefix with `!expr ` to embed an R expression that is evaluated at
 #'   runtime by the generated program (e.g., `'!expr here::here("_connector.yml")'`).
 #' @param available_data Optional parameter containing information about
-#'   available data sources, defaults to NULL.
+#'   available data sources, defaults to NULL. When given, read steps read each
+#'   table from the connector source it was found in.
 #' @param file_ext Character string. File extension for the written dataset,
 #'   defaults to `"parquet"`. Will be overridable via `_mighty.yml` and
 #'   per-domain YAML in a future release.
@@ -82,7 +83,8 @@ render_code <- function(
       domain_keys = domain_keys,
       is_final_pgm = is_final_pgm,
       available_data = available_data,
-      file_ext = file_ext
+      file_ext = file_ext,
+      study_domains = names(ui_data)
     )
 
     code <- mighty.component::get_rendered_component(
@@ -157,6 +159,8 @@ render_code <- function(
 #'   available data sources and their status.
 #' @param file_ext Character string. File extension passed through to
 #'   `params_write_domain_code()`. Defaults to `"parquet"`.
+#' @param study_domains Character vector of the domains built by the study.
+#'   Passed through to `params_read_data_code()`.
 #'
 #' @return
 #' Returns a list or object containing the formatted parameters appropriate
@@ -192,7 +196,8 @@ define_params <- function(
   domain_keys,
   is_final_pgm,
   available_data,
-  file_ext = "parquet"
+  file_ext = "parquet",
+  study_domains = NULL
 ) {
   init_metadata <- domain_ui_data$init
 
@@ -201,7 +206,9 @@ define_params <- function(
     "mighty_read_data" = params_read_data_code(
       payload = output_cols,
       domain = .self,
-      path_connector_config = path_connector_config
+      path_connector_config = path_connector_config,
+      available_data = available_data,
+      study_domains = study_domains
     ),
     "mighty_init_domain" = params_init_domain_code(
       .self = .self,
