@@ -51,7 +51,7 @@
 <h2 class="pkg-version" data-toc-text="development version" id="mighty-development-version">mighty (development version)<a class="anchor" aria-label="anchor" href="#mighty-development-version"></a></h2>
 <ul><li>
 <code><a href="../reference/generate_adam_code.html">generate_adam_code()</a></code> now accepts a connector object from <code><a href="https://novonordisk-opensource.github.io/connector/reference/connect.html" class="external-link">connector::connect()</a></code> as <code>data_context</code>. Other input fails early with a clear error (<a href="https://github.com/NovoNordisk-OpenSource/mighty/issues/48" class="external-link">#48</a>).</li>
-<li>Steps that depend on a metadata (<code>MD*</code>) table are no longer always commented out in <code>executable_programs</code> when a <code>data_context</code> is given. Available tables are now matched by their name, whatever the connector source is called.</li>
+<li>Steps that depend on a metadata (<code>MD*</code>) table are no longer always commented out in <code>executable_programs</code> when a <code>data_context</code> is given. A table only counts as available when it is in the connector source named by its type (<code>sdtm</code>, <code>adam</code> or <code>metadata</code>), because that is where the generated programs read it from.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.0" id="mighty-010">mighty 0.1.0<a class="anchor" aria-label="anchor" href="#mighty-010"></a></h2>
@@ -62,7 +62,7 @@
 
 
     <footer><div class="pkgdown-footer-left">
-  <p>Developed by Matthew Phelps, Nicolai Skov Johnsen, Aksel Thomsen, Michael Hedegaard Thomsen.</p>
+  <p>Developed by Matthew Phelps, Nicolai Skov Johnsen, Aksel Thomsen, Michael Hedegaard Thomsen, Dominik Ślęczka.</p>
 </div>
 
 <div class="pkgdown-footer-right">
