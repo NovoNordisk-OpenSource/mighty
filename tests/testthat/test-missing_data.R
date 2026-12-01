@@ -971,3 +971,42 @@ columns:
     error = TRUE
   )
 })
+
+test_that("data_context is built after the specs are processed", {
+  yml <- "
+id: ADSL
+label: Subject Level Analysis Dataset
+class: SUBJECT LEVEL ANALYSIS DATASET
+structure: One record per subject
+keys: [USUBJID]
+population:
+  base:
+    - domain: DM
+      depends:
+        - NA
+      filter: NA
+  global:
+    - filter: NA
+      depends:
+        - NA
+
+columns:
+  - id: USUBJID
+
+"
+  ui_data <- setup_study_dir(list("adsl" = yml))
+  # Stand in for an error in the last step before the build, so the test fails
+  # if the build is moved before any of the spec processing.
+  local_mocked_bindings(
+    add_write_data_actions = function(...) stop("Spec processing error")
+  )
+  local_mocked_bindings(
+    as_data_context = function(...) stop("data_context was built")
+  )
+  cnt <- structure(list(), class = "connectors")
+
+  expect_error(
+    generate_adam_code(adam_specifications = ui_data, data_context = cnt),
+    "Spec processing error"
+  )
+})

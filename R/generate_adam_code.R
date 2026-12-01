@@ -191,14 +191,11 @@ generate_adam_code_study <- function(
   check_cross_domain_adam_dependencies,
   data_context
 ) {
-  # Check data_context before fetching the component repos. Fetching can
-  # download repos from GitHub and is slow, so a wrong type or an unreachable
-  # data source should fail before that, not after.
+  # Check the data_context type now, but build it only just before it is used
+  # (see add_check_executable_status() below). The build queries every data
+  # source and can take minutes, so spec errors must not wait for it.
   # Errors name the exported function, not this internal one.
-  data_context <- as_data_context(
-    data_context,
-    call = quote(generate_adam_code())
-  )
+  check_data_context(data_context, call = quote(generate_adam_code()))
   repos <- mighty.component::mighty_repos(repos = study@mighty$repos)
   ui_yml <- study |>
     purrr::imap(process_adam_domain)
@@ -239,6 +236,10 @@ generate_adam_code_study <- function(
   actions_04_org <- organize_actions(actions_03_filter, edges)
   actions_05_read <- add_read_data_actions(actions_04_org)
   actions_06_write <- add_write_data_actions(actions_05_read)
+  data_context <- as_data_context(
+    data_context,
+    call = quote(generate_adam_code())
+  )
   actions_07_check <- add_check_executable_status(
     actions_06_write,
     ui_yml,
