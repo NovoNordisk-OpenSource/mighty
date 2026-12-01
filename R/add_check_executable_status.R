@@ -547,8 +547,11 @@ handle_write_domain_action <- function(
   ida <- processed_actions[
     program_id == action$program_id & code_id == "mighty_init_domain"
   ][1]
-  ida_removed_outputs <- if (is.na(ida$code_id)) NULL else
+  ida_removed_outputs <- if (is.na(ida$code_id)) {
+    NULL
+  } else {
     ida$removed_outputs[[1]]
+  }
 
   if (!is.null(ida_removed_outputs)) {
     adjusted <- derive_updated_action_values(
@@ -898,13 +901,14 @@ determine_available_columns <- function(data_context) {
 
   for (datasource in data_context$get_datasource_names()) {
     for (domain in data_context$get_tables(datasource)) {
-      # Label by table name, not datasource name, so the labels match those
-      # given to dependencies by classify_data_domains(). Names that are not
-      # valid domain names cannot be referenced by specs, so they get NA.
-      domain_type <- if (grepl("^[a-zA-Z][a-zA-Z0-9_]+$", domain$name)) {
-        classify_data_domains(domain$name)
-      } else {
-        NA_character_
+      # The generated code reads each table from the source named by its type
+      # (cnt$sdtm, cnt$adam, cnt$metadata), so only count tables that are in
+      # that source. Other tables, and names without a type, are skipped.
+      if (
+        !is_valid_domain_name(domain$name) ||
+          !identical(classify_data_domains(domain$name), datasource)
+      ) {
+        next
       }
       for (column_name in names(domain$variables)) {
         available_cols <- rbind(
@@ -912,7 +916,7 @@ determine_available_columns <- function(data_context) {
           data.frame(
             column_name = column_name,
             domain = domain$name,
-            domain_type = domain_type
+            domain_type = datasource
           )
         )
       }

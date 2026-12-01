@@ -1,3 +1,18 @@
+#' Check whether names are valid domain names
+#'
+#' @description
+#' A valid domain name starts with a letter and contains only letters, digits
+#' or underscores, and is at least two characters long.
+#'
+#' @param vector Character vector of names.
+#'
+#' @return Logical vector, `TRUE` where the name is a valid domain name.
+#'
+#' @noRd
+is_valid_domain_name <- function(vector) {
+  grepl("^[a-zA-Z][a-zA-Z0-9_]+$", vector)
+}
+
 #' Classify Data Domain Names by Type
 #'
 #' @description
@@ -17,7 +32,7 @@
 #'
 #' @noRd
 classify_data_domains <- function(vector) {
-  invalid <- vector[!grepl("^[a-zA-Z][a-zA-Z0-9_]+$", vector)]
+  invalid <- vector[!is_valid_domain_name(vector)]
   if (length(invalid) > 0) {
     n_invalid <- length(invalid)
     invalid_list <- format_list(invalid, format_domain)
@@ -40,6 +55,7 @@ classify_data_domains <- function(vector) {
     )
   }
   lc <- tolower(vector)
+  # fmt: skip
   data.table::fcase(
     nchar(lc) == 2 | grepl("^(relrec$|dm_|supp)", lc),
     "sdtm",

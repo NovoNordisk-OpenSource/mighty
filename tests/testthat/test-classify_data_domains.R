@@ -34,3 +34,10 @@ test_that("Handles vectorized input", {
     c("sdtm", "adam", "metadata", NA_character_)
   )
 })
+
+test_that("is_valid_domain_name accepts only names starting with a letter, 2+ chars", {
+  expect_equal(
+    is_valid_domain_name(c("DM", "ad_sl2", "a", "1abc", "a.b", "my-data", "")),
+    c(TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE)
+  )
+})
