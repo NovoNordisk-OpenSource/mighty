@@ -479,7 +479,7 @@ as_data_context <- function(x, call = rlang::caller_env()) {
 #' @description
 #' Checks the type only and builds nothing. Building a `data_context` queries
 #' every data source and can be slow, so callers check early and build late
-#' (see [as_data_context()]).
+#' (see `as_data_context()`).
 #'
 #' @inheritParams as_data_context
 #'

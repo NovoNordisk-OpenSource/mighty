@@ -995,10 +995,10 @@ columns:
 
 "
   ui_data <- setup_study_dir(list("adsl" = yml))
-  # Stand in for any error raised while processing the specs.
+  # Stand in for an error in the last step before the build, so the test fails
+  # if the build is moved before any of the spec processing.
   local_mocked_bindings(
-    mighty_repos = function(...) stop("Spec processing error"),
-    .package = "mighty.component"
+    add_write_data_actions = function(...) stop("Spec processing error")
   )
   local_mocked_bindings(
     as_data_context = function(...) stop("data_context was built")

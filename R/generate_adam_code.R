@@ -174,8 +174,6 @@ generate_adam_code_folder <- function(
   check_cross_domain_adam_dependencies,
   data_context
 ) {
-  # Fail on a wrong data_context type before reading the specs.
-  check_data_context(data_context, call = quote(generate_adam_code()))
   study <- mighty.metadata::mighty_study(folder)
 
   generate_adam_code(
