@@ -18,6 +18,7 @@ ADYDT
 AEBODSYS
 AEDECOD
 AESEQ
+AESER
 aesev
 AESEV
 AESOC
@@ -76,7 +77,9 @@ Dxxxx
 emph
 envir
 EOSSTT
+EXDOSE
 EXSTDY
+EXTRT
 falsy
 fcase
 fifelse
@@ -134,6 +137,7 @@ OLDFL
 PARAMCD
 Parameterizable
 PARAMVAL
+pathspec
 pharmaverse
 pharmaverseadam
 pharmaversesdtm
@@ -179,6 +183,7 @@ stopifnot
 STUDYID
 styler
 subfields
+subfolders
 SUBJID
 subpriorities
 subsetted
@@ -207,6 +212,7 @@ USUBJID
 VISFL
 VISITNUM
 VSSEQ
+VSSTRESN
 VSTESTCD
 winslash
 withr
