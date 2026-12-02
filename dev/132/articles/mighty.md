@@ -252,7 +252,7 @@ In this example, there is only a single ADSL program, so printing
     #                Modify the specification or source components and regenerate;
     #                do not modify this generated program directly.
     # Programmer:    Not specified
-    # Generated:     2026-12-02T09:43:45Z
+    # Generated:     2026-12-02T09:49:01Z
     # Generator:     mighty v0.0.0.9050
     # ******************************************************************************
 
