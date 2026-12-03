@@ -972,42 +972,6 @@ columns:
   )
 })
 
-test_that("An invalid column list fails before component repos are fetched", {
-  yml <- "
-id: ADSL
-label: Subject Level Analysis Dataset
-class: SUBJECT LEVEL ANALYSIS DATASET
-structure: One record per subject
-keys: [USUBJID]
-population:
-  base:
-    - domain: DM
-      depends:
-        - NA
-      filter: NA
-  global:
-    - filter: NA
-      depends:
-        - NA
-
-columns:
-  - id: USUBJID
-
-"
-  ui_data <- setup_study_dir(list("adsl" = yml))
-  local_mocked_bindings(
-    mighty_repos = function(...) stop("Component repos were fetched"),
-    .package = "mighty.component"
-  )
-  # information_schema result without the datasource column
-  cols <- data.frame(table_name = "dm", column_name = "USUBJID")
-
-  expect_snapshot(
-    generate_adam_code(adam_specifications = ui_data, data_context = cols),
-    error = TRUE
-  )
-})
-
 test_that("data_context is built after the specs are processed", {
   yml <- "
 id: ADSL

@@ -74,6 +74,8 @@ dontrun
 dplyr
 DTHDTC
 DTHFL
+duckdb
+DuckDB
 Dxxxx
 emph
 envir
@@ -110,6 +112,7 @@ LBTESTCD
 locf
 LOCF
 macrocytes
+MariaDB
 mdcol
 MDCOL
 MDFLOW
@@ -140,6 +143,7 @@ pharmaverseadam
 pharmaversesdtm
 pkgdown
 pmap
+Postgres
 pre
 Pre
 purrr
@@ -155,10 +159,13 @@ RFXENDTC
 RFXSTDTC
 rlang
 rleid
+RMariaDB
 rmarkdown
+RMySQL
 roxygen
 Roxygen
 Roxygenize
+RPostgres
 ruleset
 runnable
 SAFFL
@@ -202,6 +209,7 @@ TRTSDT
 tstrsplit
 un
 ungroup
+unnest
 uppercased
 upstr
 usethis

@@ -7,12 +7,20 @@
   counts as available when it is in the connector source named by its type
   (`sdtm`, `adam` or `metadata`), because that is where the generated programs
   read it from.
-* `generate_adam_code()` also accepts a data frame of `datasource`,
-  `table_name` and `column_name` as `data_context`, for example from a
-  database's `information_schema`. This avoids one query per table, which can
-  take minutes on large databases. mighty now also says which tables it skips
-  and why, and warns when a column differs from the specifications only in
-  case (#130).
+* `generate_adam_code()` builds the `data_context` much faster, with nothing
+  to change on your side (#130):
+  - Only the tables the specifications use are looked at; other tables in the
+    connectors are no longer queried or read.
+  - For databases (DuckDB, Postgres, MySQL/MariaDB and Databricks), the
+    columns come from one `information_schema` query per source instead of
+    one query per table. If that query fails, or a table is missing from its
+    result, mighty reads those tables one by one as before. File sources are
+    read table by table.
+  - mighty now says which tables it skips and why (only for the tables the
+    specifications use), and warns when a column differs from the
+    specifications only in case. With
+    `options(mighty.verbosity_level = "debug")` it also shows, per source, how
+    the columns were read, how many tables and how long it took.
 
 # mighty 0.1.0
 

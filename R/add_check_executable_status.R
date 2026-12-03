@@ -709,6 +709,36 @@ parse_output_columns <- function(outputs, default_prefix = "") {
   )
 }
 
+#' Domains whose columns the specifications can use from the data
+#'
+#' @description
+#' The tables `data_context` must look at; other tables are never queried.
+#' Available columns are only looked up for the domains in `depend_cols` and
+#' in the outputs of read steps (`find_missing_dependencies()`,
+#' `find_missing_columns()`), and for the domain being written
+#' (`params_write_domain_code()` uses the data columns of `.self`).
+#'
+#' All `depend_cols` count, not only the read outputs: the first program of a
+#' domain drops its own domain from its read step, but its actions can still
+#' match that domain's columns in the data.
+#'
+#' @param actions Actions after `add_read_data_actions()`.
+#'
+#' @return Unique upper-case domain names, without `NA` or empty names.
+#'
+#' @noRd
+needed_domains <- function(actions) {
+  depend_cols <- Filter(is.data.frame, actions$depend_cols)
+  read_outputs <- actions$outputs[actions$code_id == "mighty_read_data"]
+  domains <- c(
+    actions$domain,
+    unlist(lapply(depend_cols, \(x) x$domain)),
+    unlist(lapply(read_outputs, \(x) parse_output_columns(x)$domain))
+  )
+  domains <- toupper(trimws(as.character(domains)))
+  unique(domains[!is.na(domains) & nzchar(domains)])
+}
+
 #' Prefix Output Columns with Domain Name
 #'
 #' @description

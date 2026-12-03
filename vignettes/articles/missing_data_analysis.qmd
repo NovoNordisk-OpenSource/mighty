@@ -41,28 +41,3 @@ mighty handles 1 and 2. Your code components must handle 3, for example with a c
    - `result$executable_programs`: the same programs, with every step that can't run commented out. The comment above each step lists the missing data, and which columns can't be created because of it. If only some of the columns a program reads are missing, the step still runs without them, and the comment lists the columns that were skipped.
 
 The check is optional. If you don't pass a `data_context`, both sets of programs are the same.
-
-# Large or remote data sources
-
-With a connector object, mighty asks each table for its columns, one query per table. On a database with many tables, such as a data warehouse, this can take minutes.
-
-Instead, you can pass a data frame that lists the columns, one row per column, with the columns `datasource`, `table_name` and `column_name`. Most databases return this from one query on `information_schema`, so one query per data source is enough:
-
-```r
-con <- DBI::dbConnect(...) # your database connection
-cols <- DBI::dbGetQuery(con, "
-  SELECT table_name, column_name
-  FROM information_schema.columns
-  WHERE table_schema = 'sdtm'
-")
-cols$datasource <- "sdtm"
-
-result <- generate_adam_code("study_dir", data_context = cols)
-```
-
-For several data sources, run one query per source and combine the results with `rbind()`. On Databricks (Unity Catalog), the query reads `FROM <catalog>.information_schema.columns` (as reported by users).
-
-- `datasource` must be `"sdtm"`, `"adam"` or `"metadata"`: the names of the connectors the generated programs read from. Rows with other values are ignored with a warning.
-- The headers can be in any case (`TABLE_NAME` works). Table names are matched in any case.
-- Column names must match the case used in the specifications. If a column only differs in case, mighty warns and lists examples.
-- If mighty skips tables, it says which and why, e.g. a table in a source that doesn't match its type. To hide these messages, set `options(mighty.verbosity_level = "quiet")`. To also see how many sources, tables and columns it found, set `options(mighty.verbosity_level = "debug")`.
