@@ -28,6 +28,7 @@ Authors:
   \item Nicolai Skov Johnsen \email{nosj@novonordisk.com}
   \item Aksel Thomsen \email{oath@novonordisk.com}
   \item Michael Hedegaard Thomsen \email{mhzt@novonordisk.com}
+  \item Dominik Ślęczka \email{vjqc@novonordisk.com}
 }
 
 Other contributors:

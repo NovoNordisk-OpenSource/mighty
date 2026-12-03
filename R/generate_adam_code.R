@@ -31,6 +31,14 @@
 #'   data are commented out. If `NULL` (default), no data availability check is
 #'   done, all programs are considered executable, and `executable_programs`
 #'   matches `programs`.
+#'
+#'   Instead of a `connectors` object, you can pass a data frame with one row
+#'   per column and the columns `datasource`, `table_name` and `column_name`,
+#'   for example from a database's `information_schema`. This is much faster
+#'   for databases with many tables, because mighty doesn't query each table.
+#'   `datasource` must be `"sdtm"`, `"adam"` or `"metadata"`; rows with other
+#'   values are ignored with a warning. Table names are matched in any case,
+#'   column names must match the specifications' case.
 #' @return A named list containing the complete ADaM program generation results:
 #'   \describe{
 #'     \item{programs}{Named list of complete R programs, one per run of a domain (a domain is split

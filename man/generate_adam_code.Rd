@@ -40,7 +40,15 @@ columns exist. mighty reads only table and column names, not values. When
 supplied, steps in \code{executable_programs} that can't run with the available
 data are commented out. If \code{NULL} (default), no data availability check is
 done, all programs are considered executable, and \code{executable_programs}
-matches \code{programs}.}
+matches \code{programs}.
+
+Instead of a \code{connectors} object, you can pass a data frame with one row
+per column and the columns \code{datasource}, \code{table_name} and \code{column_name},
+for example from a database's \code{information_schema}. This is much faster
+for databases with many tables, because mighty doesn't query each table.
+\code{datasource} must be \code{"sdtm"}, \code{"adam"} or \code{"metadata"}; rows with other
+values are ignored with a warning. Table names are matched in any case,
+column names must match the specifications' case.}
 }
 \value{
 A named list containing the complete ADaM program generation results:

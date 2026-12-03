@@ -37,6 +37,10 @@ add_check_executable_status <- function(actions, ui_data, data_context) {
   }
 
   available_cols <- determine_available_columns(data_context)
+  # Columns from the data, before outputs of actions are added
+  data_cols <- available_cols
+  # Columns that read steps looked for in the data and didn't find
+  not_found_in_data <- list()
 
   # initialize actions - will be a copy of actions with modified columns
   # * depend_cols,
@@ -50,6 +54,14 @@ add_check_executable_status <- function(actions, ui_data, data_context) {
 
   for (action_id in seq_len(nrow(actions))) {
     action <- actions[action_id]
+    if (action$code_id == "mighty_read_data") {
+      not_found_in_data[[
+        length(not_found_in_data) + 1
+      ]] <- find_missing_columns(
+        parse_output_columns(action$outputs[[1]]),
+        available_cols
+      )
+    }
     updated_action <- process_action(
       action,
       actions_execute,
@@ -63,6 +75,7 @@ add_check_executable_status <- function(actions, ui_data, data_context) {
       available_cols
     )
   }
+  warn_case_mismatches(not_found_in_data, data_cols)
 
   validate_removed_outputs <- function(x) {
     (all(sapply(x, is.character)) || all(sapply(x, is.na)))
@@ -891,36 +904,154 @@ add_default_execution_status <- function(actions) {
 }
 
 #' Determine available columns from data context
+#'
+#' @description
+#' One row per available column. Also reports which tables were skipped and
+#' why (`zephyr::msg_info()`, silenced with
+#' `options(mighty.verbosity_level = "quiet")`), and a one-line summary at
+#' debug level.
+#'
 #' @noRd
 determine_available_columns <- function(data_context) {
-  available_cols <- data.frame(
+  datasources <- data_context$get_datasource_names()
+  blocks <- list(data.frame(
     column_name = character(),
     domain = character(),
     domain_type = character()
-  )
+  ))
+  invalid_name <- character(0)
+  wrong_source <- character(0)
 
-  for (datasource in data_context$get_datasource_names()) {
+  for (datasource in datasources) {
     for (domain in data_context$get_tables(datasource)) {
+      table <- paste0(datasource, ".", domain$name)
       # The generated code reads each table from the source named by its type
       # (cnt$sdtm, cnt$adam, cnt$metadata), so only count tables that are in
       # that source. Other tables, and names without a type, are skipped.
-      if (
-        !is_valid_domain_name(domain$name) ||
-          !identical(classify_data_domains(domain$name), datasource)
-      ) {
+      if (!is_valid_domain_name(domain$name)) {
+        invalid_name <- c(invalid_name, table)
         next
       }
-      for (column_name in names(domain$variables)) {
-        available_cols <- rbind(
-          available_cols,
-          data.frame(
-            column_name = column_name,
-            domain = domain$name,
-            domain_type = datasource
-          )
-        )
+      if (!identical(classify_data_domains(domain$name), datasource)) {
+        wrong_source <- c(wrong_source, table)
+        next
       }
+      column_name <- names(domain$variables)
+      blocks[[length(blocks) + 1]] <- data.frame(
+        column_name = column_name,
+        domain = rep(domain$name, length(column_name)),
+        domain_type = rep(datasource, length(column_name))
+      )
     }
   }
+  available_cols <- do.call(rbind, blocks)
+  rownames(available_cols) <- NULL
+
+  report_available_columns(
+    datasources,
+    available_cols,
+    invalid_name,
+    wrong_source
+  )
   available_cols
+}
+
+#' Report what the data context makes available
+#' @noRd
+report_available_columns <- function(
+  datasources,
+  available_cols,
+  invalid_name,
+  wrong_source
+) {
+  n_sources <- length(datasources)
+  n_tables <- nrow(unique(available_cols[c("domain", "domain_type")]))
+  n_columns <- nrow(available_cols)
+  # Debug only, so existing connector users see no new output unless a table
+  # is skipped
+  zephyr::msg_debug(
+    "Data context: {n_sources} source{?s}, {n_tables} table{?s}, {n_columns} column{?s} available."
+  )
+  if (length(invalid_name) > 0) {
+    examples <- cli::cli_vec(invalid_name, list("vec-trunc" = 5))
+    zephyr::msg_info(
+      "Skipped {length(invalid_name)} table{?s} whose name{?s} {?is/are} not a valid domain name: {.val {examples}}."
+    )
+  }
+  if (length(wrong_source) > 0) {
+    examples <- cli::cli_vec(wrong_source, list("vec-trunc" = 5))
+    zephyr::msg_info(
+      paste0(
+        "Skipped {length(wrong_source)} table{?s} not in the source named by ",
+        "{?its/their} type (sdtm, adam, metadata): {.val {examples}}."
+      )
+    )
+  }
+  invisible()
+}
+
+#' Warn about required columns that differ only in case
+#'
+#' @description
+#' Columns are matched case-sensitively, so a source that returns `sex` while
+#' the specification needs `SEX` makes the column look missing, and programs
+#' get commented out without an error. This warns when a column a read step
+#' did not find is in the data with different case.
+#'
+#' Only columns that read steps look up in the data are checked, so columns
+#' the specifications derive themselves (e.g. ADSL columns, when an older ADSL
+#' with lower-case names is in the adam source) don't cause false warnings.
+#'
+#' @param needed_cols List of data frames with `domain` and `column_name`:
+#'   columns read steps did not find (`find_missing_columns()` at the time
+#'   each read step is checked).
+#' @param available_cols Columns in the data: the output of
+#'   `determine_available_columns()`.
+#'
+#' @return `NULL`, invisibly.
+#'
+#' @noRd
+warn_case_mismatches <- function(needed_cols, available_cols) {
+  needed_cols <- Filter(is.data.frame, needed_cols)
+  if (length(needed_cols) == 0 || nrow(available_cols) == 0) {
+    return(invisible())
+  }
+  required <- unique(do.call(
+    rbind,
+    lapply(needed_cols, \(x) as.data.frame(x)[c("domain", "column_name")])
+  ))
+  required <- required[!is.na(required$domain) & !is.na(required$column_name), ]
+
+  available_key <- paste(
+    available_cols$domain,
+    available_cols$column_name,
+    sep = "."
+  )
+  required_key <- paste(required$domain, required$column_name, sep = ".")
+  missing <- required_key[!required_key %in% available_key]
+  match_index <- match(toupper(missing), toupper(available_key))
+  found <- !is.na(match_index)
+  if (!any(found)) {
+    return(invisible())
+  }
+
+  examples <- paste0(
+    missing[found],
+    " (data has ",
+    available_key[match_index[found]],
+    ")"
+  )
+  examples <- cli::cli_vec(examples, list("vec-trunc" = 5))
+  cli::cli_warn(
+    c(
+      paste0(
+        "{length(examples)} column{?s} the programs read {?is/are} available only with ",
+        "different upper/lower case, so {?it is/they are} treated as missing."
+      ),
+      "x" = "{examples}.",
+      "i" = "Names are matched case-sensitively. Check the case of the names your data source returns."
+    ),
+    call = NULL
+  )
+  invisible()
 }

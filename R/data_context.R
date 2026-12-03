@@ -85,6 +85,10 @@ data_context <- R6::R6Class(
     #'
     #' @param connector Optional connector object. If provided, tables will be
     #'   automatically initialized from all available datasources.
+    #' @param columns Optional data frame with columns `datasource`,
+    #'   `table_name` and `column_name`, one row per column. Builds the tables
+    #'   from this list instead of querying a connector. Variable types and
+    #'   labels are unknown in this mode.
     #'
     #' @return A new `data_context` object
     #'
@@ -93,11 +97,14 @@ data_context <- R6::R6Class(
     #' # Create with connector
     #' dc <- data_context$new(connector = my_connector)
     #'
+    #' # Create from a column list
+    #' dc <- data_context$new(columns = cols)
+    #'
     #' # Create empty
     #' dc <- data_context$new()
     #' }
-    initialize = function(connector = NULL) {
-      dc_initialize(connector, private)
+    initialize = function(connector = NULL, columns = NULL) {
+      dc_initialize(connector, private, columns)
     },
 
     #' @description
@@ -294,12 +301,76 @@ data_context <- R6::R6Class(
 )
 
 #' @noRd
-dc_initialize <- function(connector, private) {
+dc_initialize <- function(
+  connector,
+  private,
+  columns = NULL,
+  call = rlang::caller_env()
+) {
+  if (!is.null(connector) && !is.null(columns)) {
+    cli::cli_abort(
+      "Supply either {.arg connector} or {.arg columns}, not both.",
+      call = call
+    )
+  }
   private$.tables <- list()
   private$.cnt <- connector
-  if (!is.null(connector)) {
+  private$.datasources <- character(0)
+  if (!is.null(columns)) {
+    dc_init_columns(columns, private, call = call)
+  } else if (!is.null(connector)) {
     dc_init_tables(NULL, private)
   }
+}
+
+#' Build the tables from a column list
+#'
+#' @description
+#' One `table_metadata` per `datasource.TABLE`, holding a zero-row data frame
+#' with the listed column names. No data source is queried.
+#'
+#' @noRd
+dc_init_columns <- function(columns, private, call = rlang::caller_env()) {
+  columns <- normalise_column_list(columns, warn = TRUE, call = call)
+  private$.datasources <- unique(columns$datasource)
+  # paste(), not paste0(): with zero rows, paste0() recycles "." to one key
+  keys <- paste(columns$datasource, columns$table_name, sep = ".")
+  # split() keeps it linear in the number of rows; factor levels keep the
+  # tables in the order they were listed
+  first_row <- !duplicated(keys)
+  column_names <- split(
+    columns$column_name,
+    factor(keys, levels = unique(keys))
+  )
+  for (i in which(first_row)) {
+    key <- keys[[i]]
+    private$.tables[[key]] <- table_metadata$new(
+      name = columns$table_name[[i]],
+      datasource = columns$datasource[[i]],
+      variables = zero_row_data_frame(column_names[[key]])
+    )
+  }
+}
+
+#' @noRd
+zero_row_data_frame <- function(column_names) {
+  structure(
+    rep(list(logical(0)), length(column_names)),
+    names = column_names,
+    class = "data.frame",
+    row.names = integer(0)
+  )
+}
+
+#' Normalise a table name to a domain name
+#'
+#' @description
+#' Upper case, file extension removed (`dm.parquet` becomes `DM`). Used for
+#' both connector listings and column lists, so both give the same names.
+#'
+#' @noRd
+dc_table_name <- function(x) {
+  toupper(sub("\\.[^.]+$", "", x))
 }
 
 #' @noRd
@@ -307,7 +378,7 @@ dc_init_tables <- function(datasourcename, private) {
   if (!is.null(datasourcename)) {
     private$.datasources <- c(datasourcename)
   } else {
-    private$.datasources <- dc_get_datasource_names(private)
+    private$.datasources <- names(private$.cnt)
   }
   for (ds in private$.datasources) {
     zephyr::msg_debug(paste0("Adding tables from ", ds))
@@ -318,7 +389,7 @@ dc_init_tables <- function(datasourcename, private) {
           zephyr::msg_debug(paste0("No data in ", ds))
         } else {
           for (domain in datasets) {
-            domain_name <- toupper(sub("\\.[^.]+$", "", domain))
+            domain_name <- dc_table_name(domain)
             variables <- tbl$tbl_cnt(domain) |>
               utils::head(0) |>
               dplyr::collect()
@@ -347,10 +418,10 @@ dc_init_tables <- function(datasourcename, private) {
 
 #' @noRd
 dc_get_datasource_names <- function(private) {
-  if (is.null(private$.cnt)) {
+  if (is.null(private$.datasources)) {
     return(character(0))
   }
-  return(names(private$.cnt))
+  private$.datasources
 }
 
 #' @noRd
@@ -459,7 +530,8 @@ dc_print <- function(self, private) {
 #' Lets users pass the `connectors` object they already use, instead of
 #' building the internal `data_context` class themselves.
 #'
-#' @param x `NULL`, a `connectors` object from `connector::connect()`, or a
+#' @param x `NULL`, a `connectors` object from `connector::connect()`, a data
+#'   frame with columns `datasource`, `table_name` and `column_name`, or a
 #'   `data_context` object.
 #' @param call The calling environment, used in the error message.
 #'
@@ -470,6 +542,12 @@ as_data_context <- function(x, call = rlang::caller_env()) {
   check_data_context(x, call = call)
   if (is.null(x) || inherits(x, "data_context")) {
     return(x)
+  }
+  if (is.data.frame(x)) {
+    # Normalise here so warnings name the caller (e.g. generate_adam_code()),
+    # not initialize()
+    x <- normalise_column_list(x, warn = TRUE, call = call)
+    return(data_context$new(columns = x))
   }
   data_context$new(x)
 }
@@ -492,6 +570,12 @@ check_data_context <- function(x, call = rlang::caller_env()) {
       inherits(x, "data_context") ||
       inherits_connector_class(x, "connectors")
   ) {
+    return(invisible(x))
+  }
+  # A column list: validate now (cheap), build later. Warnings about ignored
+  # rows come at build time, so they are shown once.
+  if (is.data.frame(x)) {
+    normalise_column_list(x, warn = FALSE, call = call)
     return(invisible(x))
   }
   # connector::connect() returns this when the YAML holds several configs.
@@ -523,12 +607,148 @@ check_data_context <- function(x, call = rlang::caller_env()) {
   }
   cli::cli_abort(
     c(
-      "{.arg data_context} must be a {.cls connectors} object or {.code NULL}.",
+      "{.arg data_context} must be a {.cls connectors} object, a data frame of columns, or {.code NULL}.",
       "x" = "You supplied {.obj_type_friendly {x}}.",
-      "i" = "Create one with {.code connector::connect(\"_connector.yml\")}."
+      "i" = "Create one with {.code connector::connect(\"_connector.yml\")}.",
+      "i" = "Or pass a data frame with columns {.field datasource}, {.field table_name} and {.field column_name}."
     ),
     call = call
   )
+}
+
+# The generated code reads tables from the connectors with these names, and
+# determine_available_columns() only counts tables in the source named by
+# their type (classify_data_domains()).
+column_list_datasources <- c("sdtm", "adam", "metadata")
+
+#' Validate and normalise a column list
+#'
+#' @description
+#' Checks a data frame passed as `data_context` and returns it in the shape
+#' `dc_init_columns()` expects:
+#' - Required columns `datasource`, `table_name`, `column_name`, matched
+#'   case-insensitively (`TABLE_NAME` is fine). Other columns are dropped.
+#' - Factors become character. Other types, `NA` and empty values are errors.
+#'   Surrounding spaces are removed.
+#' - `datasource` is lower-cased. Rows with other values than
+#'   `column_list_datasources` are dropped with a warning; if no row is left,
+#'   that is an error.
+#' - Table names go through `dc_table_name()`. Duplicate rows are dropped.
+#'
+#' @param x Data frame.
+#' @param warn Whether to warn about dropped rows.
+#' @param call The calling environment, used in messages.
+#'
+#' @return A plain data frame with the three columns.
+#'
+#' @noRd
+normalise_column_list <- function(x, warn = TRUE, call = rlang::caller_env()) {
+  if (!is.data.frame(x)) {
+    cli::cli_abort(
+      c(
+        "A column list must be a data frame.",
+        "x" = "You supplied {.obj_type_friendly {x}}."
+      ),
+      call = call
+    )
+  }
+  required <- c("datasource", "table_name", "column_name")
+  supplied <- names(x)
+  position <- match(required, tolower(supplied))
+  missing <- required[is.na(position)]
+  if (length(missing) > 0) {
+    cli::cli_abort(
+      c(
+        "A column list in {.arg data_context} must have columns {.field {required}}.",
+        "x" = "Missing: {.field {missing}}.",
+        "i" = "You supplied columns {.field {supplied}}.",
+        if (any(c("table_name", "column_name") %in% missing)) {
+          c(
+            "i" = paste(
+              "Rename your columns, or select {.field table_name} and",
+              "{.field column_name} from {.code information_schema.columns}."
+            )
+          )
+        },
+        if ("datasource" %in% missing) {
+          c(
+            "i" = "Add the source of each table, e.g. {.code cols$datasource <- \"sdtm\"}.",
+            "i" = "Valid sources: {.val {column_list_datasources}}."
+          )
+        }
+      ),
+      call = call
+    )
+  }
+
+  x <- as.data.frame(x)[position]
+  names(x) <- required
+  for (column in required) {
+    values <- x[[column]]
+    if (is.factor(values)) {
+      values <- as.character(values)
+    }
+    if (!is.character(values)) {
+      cli::cli_abort(
+        c(
+          "Column {.field {column}} in {.arg data_context} must be character.",
+          "x" = "It is {.obj_type_friendly {values}}.",
+          "i" = "Convert it with {.code as.character()}."
+        ),
+        call = call
+      )
+    }
+    empty <- which(is.na(values) | trimws(values) == "")
+    if (length(empty) > 0) {
+      shown <- utils::head(empty, 5)
+      total <- if (length(empty) > 5) {
+        paste0(" (", length(empty), " in total)")
+      } else {
+        ""
+      }
+      cli::cli_abort(
+        c(
+          "Column {.field {column}} in {.arg data_context} must not have missing or empty values.",
+          "x" = "Missing or empty in {cli::qty(length(shown))}row{?s} {.val {shown}}{total}.",
+          "i" = "Remove these rows or fill in the names."
+        ),
+        call = call
+      )
+    }
+    # Some drivers return CHAR columns padded with spaces ("SEX "), which
+    # would never match the specifications
+    x[[column]] <- trimws(values)
+  }
+
+  x$datasource <- tolower(x$datasource)
+  usable <- x$datasource %in% column_list_datasources
+  if (nrow(x) > 0 && !any(usable)) {
+    cli::cli_abort(
+      c(
+        "No row in {.arg data_context} has a valid {.field datasource}.",
+        "x" = "You supplied {.val {unique(x$datasource)}}.",
+        "i" = "Valid sources: {.val {column_list_datasources}}."
+      ),
+      call = call
+    )
+  }
+  if (warn && !all(usable)) {
+    ignored <- unique(x$datasource[!usable])
+    cli::cli_warn(
+      c(
+        "Rows in {.arg data_context} with {.field datasource} {.val {ignored}} are ignored.",
+        "i" = "Valid sources: {.val {column_list_datasources}}.",
+        "i" = "mighty reads tables from the connectors with these names."
+      ),
+      call = call
+    )
+  }
+
+  x <- x[usable, , drop = FALSE]
+  x$table_name <- dc_table_name(x$table_name)
+  x <- unique(x)
+  rownames(x) <- NULL
+  x
 }
 
 #' Check for a connector class across connector versions
