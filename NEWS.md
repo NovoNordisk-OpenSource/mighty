@@ -16,6 +16,10 @@
     one query per table. If that query fails, or a table is missing from its
     result, mighty reads those tables one by one as before. File sources are
     read table by table.
+  - The `information_schema` query only needs permission to see a table's
+    metadata, not to read it. A table you can see but not read now counts as
+    available, so its programs are generated and fail with the database's
+    permission error when they run, instead of `generate_adam_code()` failing.
   - mighty now says which tables it skips and why (only for the tables the
     specifications use), and warns when a column differs from the
     specifications only in case. With

@@ -327,6 +327,23 @@ test_that("the canary warns about a mismatch and reads the source table by table
   expect_true("USUBJID" %in% names(result$headers$dm))
 })
 
+test_that("a failing canary read warns and keeps the catalog result", {
+  testdata <- local_duckdb_testdata()
+  local_mocked_bindings(dc_read_header = function(source, table) {
+    stop("[INSUFFICIENT_PERMISSIONS] no SELECT on ", table)
+  })
+  withr::local_options(mighty.data_context_canary = TRUE)
+  # setup.R sets warn = 2, which turns the warning into an error inside a
+  # snapshot test
+  withr::local_options(warn = 1)
+
+  expect_snapshot(
+    result <- dc_source_columns(testdata$cnt$sdtm, "sdtm", c("DM", "SV"))
+  )
+  expect_equal(result$route, "catalog query")
+  expect_setequal(unique(result$columns$table_name), c("dm", "sv"))
+})
+
 test_that("the canary is off by default", {
   testdata <- local_duckdb_testdata()
   counts <- local_count_queries()

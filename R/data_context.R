@@ -398,6 +398,8 @@ dc_init_tables <- function(datasourcename, private, tables = NULL) {
 #' With `options(mighty.data_context_canary = TRUE)`, one table per source
 #' that used the catalog is also read directly and the column names are
 #' compared. On a mismatch, it warns and reads every table of that source.
+#' If the canary read itself fails (e.g. no read permission), it warns and
+#' keeps the catalog result.
 #'
 #' Written so it can become a connector method later.
 #'
@@ -510,18 +512,32 @@ dc_header_rows <- function(datasource, headers) {
 
 #' Compare the catalog's column names with a direct read of one table
 #'
-#' @return `TRUE` if they match. Otherwise warns and returns `FALSE`.
+#' @return `TRUE` if they match, or if the read fails (with a warning: the
+#'   canary is a development check and must not stop the run). Otherwise warns
+#'   and returns `FALSE`.
 #'
 #' @noRd
 dc_canary_matches <- function(source, datasource, table, catalog) {
-  read_names <- names(dc_read_header(source, table))
+  key <- paste0(datasource, ".", table)
+  header <- tryCatch(dc_read_header(source, table), error = function(e) e)
+  if (inherits(header, "error")) {
+    cli::cli_warn(
+      c(
+        "Canary read of {.val {key}} failed, so its column names were not compared.",
+        "x" = conditionMessage(header),
+        "i" = "Keeping the columns from {.code information_schema}."
+      ),
+      call = NULL
+    )
+    return(TRUE)
+  }
+  read_names <- names(header)
   catalog_names <- catalog$column_name[catalog$table_name == table]
   only_catalog <- setdiff(catalog_names, read_names)
   only_read <- setdiff(read_names, catalog_names)
   if (length(only_catalog) == 0 && length(only_read) == 0) {
     return(TRUE)
   }
-  key <- paste0(datasource, ".", table)
   cli::cli_warn(
     c(
       "Column names from {.code information_schema} for {.val {key}} differ from a direct read.",
