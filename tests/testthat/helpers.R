@@ -86,7 +86,9 @@ expect_section_order <- function(start_section, end_section, section_list) {
 #' expect_match(get_error_text(err), "expected pattern")
 #'
 get_error_text <- function(err) {
-  if (inherits(err, "purrr_error_indexed")) err <- err$parent
+  if (inherits(err, "purrr_error_indexed")) {
+    err <- err$parent
+  }
   full <- paste(c(err$message, err$body), collapse = " ")
   gsub("\\s+", " ", full)
 }
@@ -99,4 +101,29 @@ get_temp_connector_config_path <- function(
 
 get_connector_config_path <- function(path) {
   file.path(path, "_connector.yml")
+}
+
+# Column listing routes of DBI sources (see dc_route_columns()). The per-table
+# route is the fallback for connector versions without list_columns_cnt().
+local_per_table_route <- function(env = parent.frame()) {
+  local_mocked_bindings(
+    dc_connector_lists_columns = function() FALSE,
+    .env = env
+  )
+}
+
+local_connector_route <- function(env = parent.frame()) {
+  skip_if_not_installed("connector")
+  skip_if_not(
+    exists(
+      "list_columns_cnt",
+      envir = asNamespace("connector"),
+      inherits = FALSE
+    ),
+    "the installed connector has no list_columns_cnt()"
+  )
+  local_mocked_bindings(
+    dc_connector_lists_columns = function() TRUE,
+    .env = env
+  )
 }

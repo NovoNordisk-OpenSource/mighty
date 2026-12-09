@@ -85,6 +85,9 @@ data_context <- R6::R6Class(
     #'
     #' @param connector Optional connector object. If provided, tables will be
     #'   automatically initialized from all available datasources.
+    #' @param tables Optional character vector of domain names (upper case,
+    #'   e.g. `"DM"`). Only these tables are read from the connector. `NULL`
+    #'   (default) reads every table.
     #'
     #' @return A new `data_context` object
     #'
@@ -96,8 +99,8 @@ data_context <- R6::R6Class(
     #' # Create empty
     #' dc <- data_context$new()
     #' }
-    initialize = function(connector = NULL) {
-      dc_initialize(connector, private)
+    initialize = function(connector = NULL, tables = NULL) {
+      dc_initialize(connector, private, tables)
     },
 
     #' @description
@@ -294,63 +297,245 @@ data_context <- R6::R6Class(
 )
 
 #' @noRd
-dc_initialize <- function(connector, private) {
+dc_initialize <- function(connector, private, tables = NULL) {
   private$.tables <- list()
   private$.cnt <- connector
+  private$.datasources <- character(0)
   if (!is.null(connector)) {
-    dc_init_tables(NULL, private)
+    dc_init_tables(NULL, private, tables)
   }
 }
 
 #' @noRd
-dc_init_tables <- function(datasourcename, private) {
+zero_row_data_frame <- function(column_names) {
+  structure(
+    rep(list(logical(0)), length(column_names)),
+    names = column_names,
+    class = "data.frame",
+    row.names = integer(0)
+  )
+}
+
+#' Normalise a table name to a domain name
+#'
+#' @description
+#' Upper case, file extension removed (`dm.parquet` becomes `DM`). Used for
+#' connector listings and for the `tables` argument.
+#'
+#' @noRd
+dc_table_name <- function(x) {
+  toupper(sub("\\.[^.]+$", "", x))
+}
+
+#' Build the tables from the connectors
+#'
+#' @description
+#' One route per source, see `dc_source_columns()`. Tables read one by one
+#' keep their column types and labels; tables from
+#' `connector::list_columns_cnt()` get zero-row logical columns (types aren't
+#' used by the generation).
+#'
+#' @param datasourcename `NULL` for every source in the connectors, or one
+#'   source name.
+#' @param tables `NULL` to read every listed table, or the domain names to
+#'   read (compared with `dc_table_name()` of the listed names).
+#'
+#' @noRd
+dc_init_tables <- function(datasourcename, private, tables = NULL) {
   if (!is.null(datasourcename)) {
     private$.datasources <- c(datasourcename)
   } else {
-    private$.datasources <- dc_get_datasource_names(private)
+    private$.datasources <- names(private$.cnt)
   }
   for (ds in private$.datasources) {
     zephyr::msg_debug(paste0("Adding tables from ", ds))
-    if (!is.null(private$.cnt[[ds]])) {
-      for (tbl in (private$.cnt[ds])) {
-        datasets <- tbl$list_content_cnt()
-        if (length(datasets) == 0) {
-          zephyr::msg_debug(paste0("No data in ", ds))
-        } else {
-          for (domain in datasets) {
-            domain_name <- toupper(sub("\\.[^.]+$", "", domain))
-            variables <- tbl$tbl_cnt(domain) |>
-              utils::head(0) |>
-              dplyr::collect()
-            table <- table_metadata$new(
-              name = domain_name,
-              datasource = ds,
-              variables = variables
-            )
-            private$.tables[[paste0(ds, ".", domain_name)]] <- table
-            zephyr::msg_debug(paste0(
-              "Adding ",
-              ds,
-              ".",
-              domain_name,
-              " from ",
-              domain
-            ))
-          }
-        }
-      }
-    } else {
+    source <- private$.cnt[[ds]]
+    if (is.null(source)) {
       zephyr::msg_debug(paste0("No datasource '", ds, "'."))
+      next
+    }
+    result <- dc_source_columns(source, ds, tables)
+    n_tables <- length(result$listed)
+    seconds <- format(round(result$seconds, 1), nsmall = 1)
+    route <- result$route
+    if (n_tables == 0 && result$n_listed == 0) {
+      zephyr::msg_debug(paste0("No data in ", ds))
+    } else if (n_tables == 0) {
+      n_listed <- result$n_listed
+      zephyr::msg_debug("{ds}: no needed tables ({n_listed} listed)")
+    } else {
+      zephyr::msg_debug("{ds}: {route}, {n_tables} table{?s}, {seconds} s")
+    }
+    for (name in result$listed) {
+      domain_name <- dc_table_name(name)
+      variables <- result$headers[[name]]
+      if (is.null(variables)) {
+        variables <- zero_row_data_frame(
+          result$columns$column_name[result$columns$table_name == name]
+        )
+      }
+      private$.tables[[paste0(ds, ".", domain_name)]] <- table_metadata$new(
+        name = domain_name,
+        datasource = ds,
+        variables = variables
+      )
+      zephyr::msg_debug(paste0("Adding ", ds, ".", domain_name, " from ", name))
     }
   }
 }
 
+#' Find the columns of the needed tables of one source
+#'
+#' @description
+#' Chooses the route automatically:
+#' 1. List the source and keep the needed tables.
+#' 2. Not a `ConnectorDBI` (e.g. files): read each needed table
+#'    (`dc_read_header()`).
+#' 3. `ConnectorDBI` with connector >= 1.2.0: `connector::list_columns_cnt()`,
+#'    which runs one `information_schema.columns` query and reads the tables
+#'    the catalog misses one by one.
+#' 4. `ConnectorDBI` with an older connector: read each needed table.
+#'
+#' @param source A connector, e.g. `cnt$sdtm`.
+#' @param datasource Its name in the connectors object.
+#' @param tables `NULL` for every listed table, or the domain names to read.
+#'
+#' @return A list:
+#'   - `columns`: data frame with `datasource`, `table_name` (as listed) and
+#'     `column_name`, one row per column, in column order;
+#'   - `headers`: zero-row data frames of the tables read one by one, named
+#'     by the listed name;
+#'   - `listed`: the needed listed names, in listing order;
+#'   - `n_listed`: the number of tables the source lists, needed or not;
+#'   - `route`: a label for the debug message;
+#'   - `seconds`: the time taken.
+#'
+#' @noRd
+dc_source_columns <- function(source, datasource, tables = NULL) {
+  start <- Sys.time()
+  all_listed <- unique(as.character(source$list_content_cnt()))
+  listed <- dc_needed_listing(all_listed, tables)
+  result <- dc_route_columns(source, datasource, listed)
+  result$listed <- listed
+  result$n_listed <- length(all_listed)
+  result$seconds <- as.numeric(difftime(Sys.time(), start, units = "secs"))
+  result
+}
+
+#' @noRd
+dc_route_columns <- function(source, datasource, listed) {
+  per_table <- function(names, route) {
+    headers <- stats::setNames(
+      lapply(names, \(name) dc_read_header(source, name)),
+      names
+    )
+    list(
+      columns = dc_header_rows(datasource, headers),
+      headers = headers,
+      route = route
+    )
+  }
+  if (length(listed) == 0) {
+    return(per_table(character(0), "no needed tables"))
+  }
+  if (!inherits_connector_class(source, "ConnectorDBI")) {
+    return(per_table(listed, "per-table (not a DBI source)"))
+  }
+
+  if (!dc_connector_lists_columns()) {
+    return(per_table(listed, "per-table (connector < 1.2.0)"))
+  }
+  columns <- dc_connector_columns(source, listed)
+  list(
+    columns = data.frame(
+      datasource = rep(datasource, nrow(columns)),
+      table_name = columns$table_name,
+      column_name = columns$column_name
+    ),
+    headers = list(),
+    route = "connector::list_columns_cnt()"
+  )
+}
+
+#' Does the installed connector have `list_columns_cnt()`?
+#'
+#' @description
+#' connector 1.2.0 added `list_columns_cnt()`, which lists the columns of DBI
+#' tables with one catalog query. With older versions, DBI tables are read one
+#' by one. Temporary: remove once mighty requires connector 1.2.0.
+#'
+#' @noRd
+dc_connector_lists_columns <- function() {
+  requireNamespace("connector", quietly = TRUE) &&
+    exists(
+      "list_columns_cnt",
+      envir = asNamespace("connector"),
+      inherits = FALSE
+    )
+}
+
+#' List the columns of tables with `connector::list_columns_cnt()`
+#'
+#' @description
+#' Looked up at run time, so mighty still installs and checks with connector
+#' versions that don't have it.
+#'
+#' @return A data frame with `table_name` and `column_name`. Errors propagate,
+#'   e.g. for a table that does not exist.
+#'
+#' @noRd
+dc_connector_columns <- function(source, listed) {
+  list_columns_cnt <- get(
+    "list_columns_cnt",
+    envir = asNamespace("connector"),
+    inherits = FALSE
+  )
+  list_columns_cnt(source, listed)
+}
+
+#' @noRd
+dc_header_rows <- function(datasource, headers) {
+  column_name <- lapply(headers, names)
+  n <- lengths(column_name)
+  data.frame(
+    datasource = rep(datasource, sum(n)),
+    table_name = rep(names(headers), n),
+    column_name = as.character(unlist(column_name, use.names = FALSE))
+  )
+}
+
+#' Keep the needed tables of a source's listing
+#'
+#' @param listed The source's listing, deduplicated (some engines list a table
+#'   once per schema, e.g. DuckDB).
+#'
+#' @noRd
+dc_needed_listing <- function(listed, tables = NULL) {
+  if (!is.null(tables)) {
+    listed <- listed[dc_table_name(listed) %in% toupper(tables)]
+  }
+  listed
+}
+
+#' Read the columns of one table, without its rows
+#'
+#' @description
+#' The per-table route. Errors propagate, so a table that can't be read stops
+#' the generation as before, instead of silently counting as missing.
+#'
+#' @noRd
+dc_read_header <- function(source, name) {
+  source$tbl_cnt(name) |>
+    utils::head(0) |>
+    dplyr::collect()
+}
+
 #' @noRd
 dc_get_datasource_names <- function(private) {
-  if (is.null(private$.cnt)) {
+  if (is.null(private$.datasources)) {
     return(character(0))
   }
-  return(names(private$.cnt))
+  private$.datasources
 }
 
 #' @noRd
@@ -461,17 +646,19 @@ dc_print <- function(self, private) {
 #'
 #' @param x `NULL`, a `connectors` object from `connector::connect()`, or a
 #'   `data_context` object.
+#' @param tables `NULL` to read every table, or the domain names the
+#'   specifications use (`needed_domains()`); other tables are not read.
 #' @param call The calling environment, used in the error message.
 #'
 #' @return `NULL` if `x` is `NULL`, otherwise a `data_context` object.
 #'
 #' @noRd
-as_data_context <- function(x, call = rlang::caller_env()) {
+as_data_context <- function(x, tables = NULL, call = rlang::caller_env()) {
   check_data_context(x, call = call)
   if (is.null(x) || inherits(x, "data_context")) {
     return(x)
   }
-  data_context$new(x)
+  data_context$new(x, tables = tables)
 }
 
 #' Check the type of the `data_context` argument

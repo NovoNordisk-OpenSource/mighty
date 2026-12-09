@@ -60,6 +60,7 @@ COMPLSFL
 CONV
 copys
 CRAN
+Databricks
 dataframe
 dataset's
 dataset’s
@@ -73,6 +74,8 @@ dontrun
 dplyr
 DTHDTC
 DTHFL
+duckdb
+DuckDB
 Dxxxx
 emph
 envir
@@ -109,6 +112,7 @@ LBTESTCD
 locf
 LOCF
 macrocytes
+MariaDB
 mdcol
 MDCOL
 MDFLOW
@@ -139,6 +143,7 @@ pharmaverseadam
 pharmaversesdtm
 pkgdown
 pmap
+Postgres
 pre
 Pre
 purrr

@@ -1,6 +1,6 @@
 Package: mighty
 Title: Generate CDISC ADaM Programs from Declarative Specifications
-Version: 0.0.0.9051
+Version: 0.0.0.9053
 Authors@R: c(
     person("Matthew", "Phelps", , "mewp@novonordisk.com", role = c("aut", "cre")),
     person("Nicolai", "Skov Johnsen", , "nosj@novonordisk.com", role = "aut"),
@@ -43,6 +43,9 @@ Suggests:
     admiral,
     arrow,
     connector,
+    DBI,
+    dbplyr,
+    duckdb,
     gh,
     pharmaverseadam,
     pharmaversesdtm (>= 0.2.0),
@@ -52,6 +55,8 @@ Suggests:
     whisker,
     withr,
     yaml
+Remotes:
+    NovoNordisk-OpenSource/connector@feat/list-columns-cnt
 Config/Needs/website: knitr, quarto, rmarkdown
 Config/roxygen2/version: 8.1.1
 Config/testthat/edition: 3
