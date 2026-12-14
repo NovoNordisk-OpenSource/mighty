@@ -314,7 +314,9 @@ test_that("catalog and schema fields match table names ignoring case", {
     )
   )
   expect_length(sql, 1)
-  expect_match(sql, "LOWER(table_name) IN ('dm', 'ae')", fixed = TRUE)
+  expect_match(sql, "table_name IN ('dm', 'ae')", fixed = TRUE)
+  # LOWER() on the columns makes Databricks scan the whole catalog
+  expect_no_match(sql, "LOWER(", fixed = TRUE)
 
   result <- dc_source_columns(source, "sdtm", c("DM", "AE"))
   expect_equal(result$route, "catalog query")
@@ -339,7 +341,7 @@ test_that("two spellings of one table are queried once and both get the columns"
     dc_catalog_columns(source, c("ADSL", "adsl")),
     data.frame(table_name = c("ADSL", "adsl"), column_name = "USUBJID")
   )
-  expect_match(sql, "LOWER(table_name) IN ('adsl')", fixed = TRUE)
+  expect_match(sql, "table_name IN ('adsl')", fixed = TRUE)
 })
 
 # Debug messages -----------------------------------------------------------------
@@ -361,6 +363,27 @@ test_that("a source with tables but none needed says so at debug level", {
   )
   expect_false(any(grepl("No data in sdtm", messages, fixed = TRUE)))
   expect_match(messages, "No data in adam", fixed = TRUE, all = FALSE)
+})
+
+test_that("a failing catalog query says so at debug level and reads the tables", {
+  source <- local_fake_dbi_source("dm")
+  source$catalog <- "main"
+  source$schema <- "sdtm"
+  source$tbl_cnt <- function(name) data.frame(USUBJID = character(0))
+  local_mocked_bindings(dc_query = function(conn, x) stop("no information_schema"))
+  withr::local_options(mighty.verbosity_level = "debug")
+
+  messages <- capture_messages(
+    result <- dc_source_columns(source, "sdtm", "DM")
+  )
+
+  expect_equal(result$route, "per-table (catalog query failed)")
+  expect_match(
+    messages,
+    "sdtm: catalog query failed, reading tables one by one: no information_schema",
+    fixed = TRUE,
+    all = FALSE
+  )
 })
 
 test_that("a data frame is not a valid data_context argument", {

@@ -452,15 +452,14 @@ dc_route_columns <- function(source, datasource, listed) {
   # Only the catalog route is guarded: errors of the per-table reads propagate
   catalog <- tryCatch(
     dc_catalog_columns(source, listed),
-    error = function(e) {
-      message <- conditionMessage(e)
-      zephyr::msg_debug(
-        "{datasource}: catalog query failed, reading tables one by one: {message}"
-      )
-      e
-    }
+    error = function(e) e
   )
   if (inherits(catalog, "error")) {
+    # Not in the handler: zephyr only finds the package one environment up
+    message <- conditionMessage(catalog)
+    zephyr::msg_debug(
+      "{datasource}: catalog query failed, reading tables one by one: {message}"
+    )
     return(per_table(listed, "per-table (catalog query failed)"))
   }
   if (is.null(catalog)) {
@@ -556,8 +555,8 @@ dc_canary_matches <- function(source, datasource, table, catalog) {
 #'
 #' @description
 #' One query, in chunks of 500 names. With `catalog` and `schema` fields the
-#' table names are matched ignoring case (`"ADSL"` finds `adsl` and is returned
-#' as `"ADSL"`); otherwise they must match exactly. Names that are also a
+#' schema and table names are lower-cased (`"ADSL"` finds `adsl` and is
+#' returned as `"ADSL"`); otherwise they must match exactly. Names that are also a
 #' DuckDB temporary table are left out, so they are read one by one.
 #'
 #' Known limit: the first-schema rule only sees what the catalog returns. If an
@@ -598,11 +597,15 @@ dc_catalog_columns <- function(source, listed) {
   quote_list <- function(x) {
     paste(DBI::dbQuoteString(conn, x), collapse = ", ")
   }
-  where <- if (isTRUE(scope$ignore_case)) {
-    paste0("LOWER(table_schema) IN (", quote_list(tolower(scope$schemas)), ")")
-  } else {
-    paste0("table_schema IN (", quote_list(scope$schemas), ")")
-  }
+  # With `ignore_case`, lower-case the names in R rather than LOWER() in SQL:
+  # LOWER() on both columns makes Databricks scan the whole catalog (~25x slower)
+  ignore_case <- isTRUE(scope$ignore_case)
+  table_key <- function(x) if (ignore_case) tolower(x) else x
+  where <- paste0(
+    "table_schema IN (",
+    quote_list(table_key(scope$schemas)),
+    ")"
+  )
   if (!is.null(scope$table_catalog)) {
     where <- paste0(
       where,
@@ -624,14 +627,7 @@ dc_catalog_columns <- function(source, listed) {
   # With `ignore_case`, "ADSL" finds the table `adsl`, as a read of "ADSL"
   # does. Each table is queried once, then returned under every listed
   # spelling.
-  ignore_case <- isTRUE(scope$ignore_case)
-  table_key <- function(x) if (ignore_case) tolower(x) else x
   keys <- unique(table_key(listed))
-  table_where <- if (ignore_case) {
-    " AND LOWER(table_name) IN ("
-  } else {
-    " AND table_name IN ("
-  }
   chunks <- split(keys, ceiling(seq_along(keys) / 500))
   rows <- lapply(chunks, function(chunk) {
     x <- dc_query(
@@ -642,7 +638,7 @@ dc_catalog_columns <- function(source, listed) {
         reference,
         " WHERE ",
         where,
-        table_where,
+        " AND table_name IN (",
         quote_list(chunk),
         ")"
       )
@@ -686,9 +682,10 @@ dc_catalog_columns <- function(source, listed) {
 #' @description
 #' From the connector's `catalog` and `schema` fields (connector.databricks),
 #' otherwise from the connection (`dc_default_schema()`). With the fields, the
-#' schema and table names are matched ignoring case: Unity Catalog stores names
-#' in lower case, while users and other backends may write them in upper case.
-#' A schema from the connection is the stored name, so it is matched exactly.
+#' schema and table names are lower-cased and matched exactly: Unity Catalog
+#' stores names in lower case, while users may write them in upper case. A name
+#' a catalog stores in another case is missed and read on its own. A schema
+#' from the connection is the stored name, so it is matched exactly.
 #'
 #' @return `NULL`, or a list with `catalog` (for the `information_schema`
 #'   reference, or `NULL`), `table_catalog` (a `table_catalog` filter, or

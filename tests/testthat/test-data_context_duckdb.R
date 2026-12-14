@@ -464,8 +464,10 @@ test_that("catalog and schema fields (connector.databricks) set the catalog rout
   )
   expect_match(sql, paste0("FROM ", reference, " WHERE"), fixed = TRUE)
   # The schema field is "SDTM" and the catalog stores "sdtm": schema and table
-  # names are matched ignoring case, so either way the rows are kept
-  expect_match(sql, "LOWER(table_schema) IN ('sdtm')", fixed = TRUE)
-  expect_match(sql, "LOWER(table_name) IN ('dm')", fixed = TRUE)
+  # names are lower-cased, so either way the rows are kept
+  expect_match(sql, "table_schema IN ('sdtm')", fixed = TRUE)
+  expect_match(sql, "table_name IN ('dm')", fixed = TRUE)
+  # LOWER() on the columns makes Databricks scan the whole catalog
+  expect_no_match(sql, "LOWER(", fixed = TRUE)
   expect_equal(result$columns$column_name, c("STUDYID", "USUBJID"))
 })
