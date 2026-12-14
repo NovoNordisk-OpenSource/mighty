@@ -15,7 +15,9 @@
     columns come from one `information_schema` query per source instead of
     one query per table. If that query fails, or a table is missing from its
     result, mighty reads those tables one by one as before. File sources are
-    read table by table.
+    read table by table. On Databricks, table names are matched ignoring
+    case, so `ADSL` finds the table `adsl`. A temporary table (DuckDB,
+    Postgres) is read directly, since it hides a table of the same name.
   - The `information_schema` query only needs permission to see a table's
     metadata, not to read it. A table you can see but not read now counts as
     available, so its programs are generated and fail with the database's

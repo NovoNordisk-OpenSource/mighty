@@ -137,7 +137,9 @@ test_that("a per-table read error is not swallowed", {
 
 test_that("dc_default_schema knows Postgres and MySQL/MariaDB, and nothing else", {
   local_mocked_bindings(dc_query = function(conn, sql) {
-    if (grepl("current_schemas", sql, fixed = TRUE)) {
+    # true: the search path includes pg_temp, so temporary tables shadow
+    # permanent ones as in an unqualified read
+    if (grepl("current_schemas(true)", sql, fixed = TRUE)) {
       data.frame(name = c("sdtm", "public"))
     } else {
       data.frame(db = "sdtm")
@@ -239,6 +241,105 @@ test_that("more than 500 needed tables are queried in chunks of 500", {
   expect_equal(result$route, "catalog query")
   expect_setequal(result$columns$table_name, listed)
   expect_equal(nrow(result$columns), 501)
+})
+
+test_that("catalog rows from a schema outside the search path are dropped", {
+  source <- local_fake_dbi_source("dm")
+  local_mocked_bindings(
+    dc_default_schema = function(conn) {
+      list(catalog = NULL, table_catalog = NULL, schemas = "main")
+    },
+    dc_query = function(conn, sql) {
+      data.frame(
+        table_schema = c("other", "main", "main"),
+        table_name = "dm",
+        column_name = c("X", "USUBJID", "AGE"),
+        ordinal_position = c(1, 1, 2)
+      )
+    }
+  )
+
+  expect_equal(
+    dc_catalog_columns(source, "dm"),
+    data.frame(table_name = c("dm", "dm"), column_name = c("USUBJID", "AGE"))
+  )
+})
+
+test_that("a catalog with none of the tables sends them to the per-table read", {
+  source <- local_fake_dbi_source("dm")
+  local_mocked_bindings(
+    dc_default_schema = function(conn) {
+      list(catalog = NULL, table_catalog = NULL, schemas = "main")
+    },
+    dc_query = function(conn, sql) {
+      data.frame(
+        table_schema = character(0),
+        table_name = character(0),
+        column_name = character(0),
+        ordinal_position = numeric(0)
+      )
+    }
+  )
+
+  expect_equal(nrow(dc_catalog_columns(source, "dm")), 0)
+  # The fake source errors on any read: the catalog found nothing, so dm is read
+  expect_error(
+    dc_source_columns(source, "sdtm", "DM"),
+    "unexpected read of dm"
+  )
+})
+
+test_that("catalog and schema fields match table names ignoring case", {
+  source <- local_fake_dbi_source(c("DM", "ae"))
+  source$catalog <- "main"
+  source$schema <- "sdtm"
+  # Unity Catalog stores table names in lower case
+  sql <- character(0)
+  local_mocked_bindings(dc_query = function(conn, x) {
+    sql <<- c(sql, x)
+    data.frame(
+      table_schema = "sdtm",
+      table_name = c("ae", "dm", "dm"),
+      column_name = c("AETERM", "USUBJID", "STUDYID"),
+      ordinal_position = c(1, 2, 1)
+    )
+  })
+
+  # Each table under the name it was listed with, in listing order
+  expect_equal(
+    dc_catalog_columns(source, c("DM", "ae")),
+    data.frame(
+      table_name = c("DM", "DM", "ae"),
+      column_name = c("STUDYID", "USUBJID", "AETERM")
+    )
+  )
+  expect_length(sql, 1)
+  expect_match(sql, "LOWER(table_name) IN ('dm', 'ae')", fixed = TRUE)
+
+  result <- dc_source_columns(source, "sdtm", c("DM", "AE"))
+  expect_equal(result$route, "catalog query")
+})
+
+test_that("two spellings of one table are queried once and both get the columns", {
+  source <- local_fake_dbi_source(c("ADSL", "adsl"))
+  source$catalog <- "main"
+  source$schema <- "adam"
+  sql <- character(0)
+  local_mocked_bindings(dc_query = function(conn, x) {
+    sql <<- c(sql, x)
+    data.frame(
+      table_schema = "adam",
+      table_name = "adsl",
+      column_name = "USUBJID",
+      ordinal_position = 1
+    )
+  })
+
+  expect_equal(
+    dc_catalog_columns(source, c("ADSL", "adsl")),
+    data.frame(table_name = c("ADSL", "adsl"), column_name = "USUBJID")
+  )
+  expect_match(sql, "LOWER(table_name) IN ('adsl')", fixed = TRUE)
 })
 
 # Debug messages -----------------------------------------------------------------

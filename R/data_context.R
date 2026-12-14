@@ -554,12 +554,25 @@ dc_canary_matches <- function(source, datasource, table, catalog) {
 
 #' Query the column names of the listed tables from `information_schema`
 #'
+#' @description
+#' One query, in chunks of 500 names. With `catalog` and `schema` fields the
+#' table names are matched ignoring case (`"ADSL"` finds `adsl` and is returned
+#' as `"ADSL"`); otherwise they must match exactly. Names that are also a
+#' DuckDB temporary table are left out, so they are read one by one.
+#'
+#' Known limit: the first-schema rule only sees what the catalog returns. If an
+#' earlier schema in the search order has a same-named object the catalog does
+#' not show (a Postgres materialized view, or a table without privileges), the
+#' columns of the table in the later schema are returned, while an unqualified
+#' read uses the earlier object.
+#'
 #' @param source A `ConnectorDBI`.
 #' @param listed Table names as listed by the source.
 #'
 #' @return `NULL` if no schema is known for the source, otherwise a data frame
-#'   with `table_name` and `column_name`, one row per column, in column order.
-#'   Errors propagate (the caller falls back to reading each table).
+#'   with `table_name` and `column_name`, one row per column, tables in the
+#'   order of `listed` and columns in table order. Errors propagate (the caller
+#'   falls back to reading each table).
 #'
 #' @noRd
 dc_catalog_columns <- function(source, listed) {
@@ -597,7 +610,29 @@ dc_catalog_columns <- function(source, listed) {
       DBI::dbQuoteString(conn, scope$table_catalog)
     )
   }
-  chunks <- split(listed, ceiling(seq_along(listed) / 500))
+  if (!is.null(scope$temp_catalog)) {
+    # A temporary table shadows a table of the same name in the catalog: leave
+    # those names to the per-table reads
+    where <- paste0(
+      where,
+      " AND table_name NOT IN (SELECT table_name FROM information_schema.tables",
+      " WHERE table_catalog = ",
+      DBI::dbQuoteString(conn, scope$temp_catalog),
+      ")"
+    )
+  }
+  # With `ignore_case`, "ADSL" finds the table `adsl`, as a read of "ADSL"
+  # does. Each table is queried once, then returned under every listed
+  # spelling.
+  ignore_case <- isTRUE(scope$ignore_case)
+  table_key <- function(x) if (ignore_case) tolower(x) else x
+  keys <- unique(table_key(listed))
+  table_where <- if (ignore_case) {
+    " AND LOWER(table_name) IN ("
+  } else {
+    " AND table_name IN ("
+  }
+  chunks <- split(keys, ceiling(seq_along(keys) / 500))
   rows <- lapply(chunks, function(chunk) {
     x <- dc_query(
       conn,
@@ -607,10 +642,9 @@ dc_catalog_columns <- function(source, listed) {
         reference,
         " WHERE ",
         where,
-        " AND table_name IN (",
+        table_where,
         quote_list(chunk),
-        ")",
-        " ORDER BY table_name, ordinal_position"
+        ")"
       )
     )
     # MySQL returns upper-case headers
@@ -623,30 +657,44 @@ dc_catalog_columns <- function(source, listed) {
     )
   })
   x <- do.call(rbind, unname(rows))
-  # A table in several schemas: keep the first schema in order, the one an
-  # unqualified name resolves to
-  rank <- if (isTRUE(scope$ignore_case)) {
+  # A table in several schemas: keep the first schema in search order, the one
+  # an unqualified name resolves to
+  rank <- if (ignore_case) {
     match(tolower(x$table_schema), tolower(scope$schemas))
   } else {
     match(x$table_schema, scope$schemas)
   }
-  x <- x[rank == stats::ave(rank, x$table_name, FUN = min), , drop = FALSE]
-  x <- x[order(x$table_name, x$ordinal_position), , drop = FALSE]
-  data.frame(table_name = x$table_name, column_name = x$column_name)
+  x <- x[!is.na(rank), , drop = FALSE]
+  rank <- rank[!is.na(rank)]
+  found <- table_key(x$table_name)
+  if (nrow(x) > 0) {
+    keep <- rank == stats::ave(rank, found, FUN = min)
+    x <- x[keep, , drop = FALSE]
+    found <- found[keep]
+  }
+  # Rows of each listed name, in column order, under the listed spelling
+  in_order <- order(x$ordinal_position)
+  rows <- unname(split(in_order, found[in_order])[table_key(listed)])
+  data.frame(
+    table_name = rep(listed, lengths(rows)),
+    column_name = x$column_name[unlist(rows)]
+  )
 }
 
 #' Where the tables of a DBI source live
 #'
 #' @description
 #' From the connector's `catalog` and `schema` fields (connector.databricks),
-#' otherwise from the connection (`dc_default_schema()`). A schema from the
-#' fields is matched ignoring case: Unity Catalog stores names in lower case,
-#' while other backends may store them in upper case. A schema from the
-#' connection is the stored name, so it is matched exactly.
+#' otherwise from the connection (`dc_default_schema()`). With the fields, the
+#' schema and table names are matched ignoring case: Unity Catalog stores names
+#' in lower case, while users and other backends may write them in upper case.
+#' A schema from the connection is the stored name, so it is matched exactly.
 #'
 #' @return `NULL`, or a list with `catalog` (for the `information_schema`
 #'   reference, or `NULL`), `table_catalog` (a `table_catalog` filter, or
-#'   `NULL`), `schemas` (in resolution order) and `ignore_case`.
+#'   `NULL`), `schemas` (in resolution order), `ignore_case` and `temp_catalog`
+#'   (the catalog of temporary tables that shadow the tables in `schemas`, or
+#'   `NULL`).
 #'
 #' @noRd
 dc_catalog_scope <- function(source) {
@@ -682,20 +730,27 @@ dc_string_field <- function(source, name) {
 dc_default_schema <- function(conn) {
   if (inherits(conn, "duckdb_connection")) {
     # DuckDB can have several databases attached, and its information_schema
-    # shows all of them
+    # shows all of them. Temporary tables live in the catalog `temp`, which an
+    # unqualified name resolves to first.
     x <- dc_query(
       conn,
       "SELECT current_database() AS db, current_schema() AS sch"
     )
-    return(list(catalog = NULL, table_catalog = x$db, schemas = x$sch))
+    return(list(
+      catalog = NULL,
+      table_catalog = as.character(x$db),
+      schemas = as.character(x$sch),
+      temp_catalog = "temp"
+    ))
   }
   if (inherits(conn, "PqConnection")) {
-    # The search path, in order: an unqualified name resolves to the first
-    # schema that has the table
+    # The search path in order, including pg_temp: an unqualified name resolves
+    # to the first schema that has the table, and a temporary table shadows a
+    # permanent one
     x <- dc_query(
       conn,
       paste(
-        "SELECT s.name FROM unnest(current_schemas(false))",
+        "SELECT s.name FROM unnest(current_schemas(true))",
         "WITH ORDINALITY AS s(name, position) ORDER BY s.position"
       )
     )

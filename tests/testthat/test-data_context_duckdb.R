@@ -300,6 +300,37 @@ test_that("a same-named table in another attached database is ignored", {
   expect_false("OTHERCOL" %in% names(via_catalog))
 })
 
+test_that("a temporary table shadows a table of the same name", {
+  testdata <- local_duckdb_testdata()
+  cnt <- testdata$cnt
+  DBI::dbExecute(cnt$sdtm$conn, "CREATE TEMP TABLE dm AS SELECT 1 AS TEMPCOL")
+  counts <- local_count_queries()
+
+  # An unqualified read returns the temporary table, so the catalog leaves dm
+  # to the per-table read
+  result <- dc_source_columns(cnt$sdtm, "sdtm", c("DM", "SV"))
+  expect_equal(result$route, "catalog query + per-table for 1 table")
+  expect_equal(counts$reads, "dm")
+  via_catalog <- data_context$new(cnt, tables = "DM")$get_table_variables("DM")
+  expect_equal(names(via_catalog), "TEMPCOL")
+
+  local_per_table_route()
+  via_tables <- data_context$new(cnt, tables = "DM")$get_table_variables("DM")
+  expect_equal(names(via_catalog), names(via_tables))
+})
+
+test_that("without catalog and schema fields table names match exactly", {
+  testdata <- local_duckdb_testdata()
+  sdtm <- testdata$cnt$sdtm
+
+  expect_equal(
+    dc_catalog_columns(sdtm, "dm")$column_name,
+    names(dc_read_header(sdtm, "dm"))
+  )
+  # Not in the catalog with this spelling
+  expect_equal(nrow(dc_catalog_columns(sdtm, "DM")), 0)
+})
+
 test_that("a needed table outside the default schema errors as before", {
   testdata <- local_duckdb_testdata()
 
@@ -432,9 +463,9 @@ test_that("catalog and schema fields (connector.databricks) set the catalog rout
     )
   )
   expect_match(sql, paste0("FROM ", reference, " WHERE"), fixed = TRUE)
-  # The schema field is "SDTM" and the catalog stores "sdtm": matched
-  # ignoring case, so either way the rows are kept
+  # The schema field is "SDTM" and the catalog stores "sdtm": schema and table
+  # names are matched ignoring case, so either way the rows are kept
   expect_match(sql, "LOWER(table_schema) IN ('sdtm')", fixed = TRUE)
-  expect_match(sql, "table_name IN ('dm')", fixed = TRUE)
+  expect_match(sql, "LOWER(table_name) IN ('dm')", fixed = TRUE)
   expect_equal(result$columns$column_name, c("STUDYID", "USUBJID"))
 })
