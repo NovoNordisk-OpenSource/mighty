@@ -66,7 +66,10 @@ dataset's
 dataset’s
 datasource
 datasourcename
+dbdir
+dbplyr
 deliverables
+deparses
 DMDTC
 DMDY
 Dominik
@@ -131,10 +134,13 @@ nomatch
 Nordisk
 notboth
 Novo
+nsmall
 nzchar
 OCCDS
 oldfl
 OLDFL
+ORDINALITY
+OTHERCOL
 PARAMCD
 Parameterizable
 PARAMVAL
@@ -198,6 +204,7 @@ suppdm
 suppds
 Sweave
 tablename
+TEMPCOL
 testdata
 testthat
 Thomsen

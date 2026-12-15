@@ -175,7 +175,7 @@ columns:
   )
   # A source that returns lower-case names
   dm_path <- file.path(trial_path, "data", "sdtm", "dm.parquet")
-  dm <- arrow::read_parquet(dm_path)
+  dm <- arrow::read_parquet(dm_path, mmap = FALSE)
   names(dm) <- tolower(names(dm))
   arrow::write_parquet(dm, dm_path)
   cnt <- connector::connect(get_connector_config_path(trial_path))

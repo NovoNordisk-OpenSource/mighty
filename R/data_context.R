@@ -316,7 +316,7 @@ zero_row_data_frame <- function(column_names) {
   )
 }
 
-#' Normalise a table name to a domain name
+#' Normalize a table name to a domain name
 #'
 #' @description
 #' Upper case, file extension removed (`dm.parquet` becomes `DM`). Used for
