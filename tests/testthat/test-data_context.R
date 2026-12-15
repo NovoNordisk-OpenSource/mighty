@@ -370,7 +370,9 @@ test_that("a failing catalog query says so at debug level and reads the tables",
   source$catalog <- "main"
   source$schema <- "sdtm"
   source$tbl_cnt <- function(name) data.frame(USUBJID = character(0))
-  local_mocked_bindings(dc_query = function(conn, x) stop("no information_schema"))
+  local_mocked_bindings(dc_query = function(conn, x) {
+    stop("no information_schema")
+  })
   withr::local_options(mighty.verbosity_level = "debug")
 
   messages <- capture_messages(

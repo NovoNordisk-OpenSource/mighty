@@ -455,7 +455,7 @@ dc_route_columns <- function(source, datasource, listed) {
     error = function(e) e
   )
   if (inherits(catalog, "error")) {
-    # Not in the handler: zephyr only finds the package one environment up
+    # Logged here rather than in the handler, so the handler has no side effects
     message <- conditionMessage(catalog)
     zephyr::msg_debug(
       "{datasource}: catalog query failed, reading tables one by one: {message}"
@@ -563,7 +563,9 @@ dc_canary_matches <- function(source, datasource, table, catalog) {
 #' earlier schema in the search order has a same-named object the catalog does
 #' not show (a Postgres materialized view, or a table without privileges), the
 #' columns of the table in the later schema are returned, while an unqualified
-#' read uses the earlier object.
+#' read uses the earlier object. DuckDB resolves names ignoring case, but the
+#' temporary-table check compares them exactly, so a temporary `DM` next to a
+#' permanent `dm` is not detected and `dm` gets the permanent table's columns.
 #'
 #' @param source A `ConnectorDBI`.
 #' @param listed Table names as listed by the source.
@@ -598,7 +600,7 @@ dc_catalog_columns <- function(source, listed) {
     paste(DBI::dbQuoteString(conn, x), collapse = ", ")
   }
   # With `ignore_case`, lower-case the names in R rather than LOWER() in SQL:
-  # LOWER() on both columns makes Databricks scan the whole catalog (~25x slower)
+  # LOWER() on the catalog columns keeps the engine from filtering by name
   ignore_case <- isTRUE(scope$ignore_case)
   table_key <- function(x) if (ignore_case) tolower(x) else x
   where <- paste0(
