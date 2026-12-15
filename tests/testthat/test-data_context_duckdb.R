@@ -5,9 +5,18 @@
 # Load the parquet files written by setup_testdata() into one DuckDB file per
 # datasource and return them as a connectors object.
 local_duckdb_connectors <- function(data_path, env = parent.frame()) {
+  # duckdb >= 1.5.6 prints a message about its home directory unless
+  # `shared_home` is given; older versions don't have the argument
+  new_driver <- function() {
+    if ("shared_home" %in% names(formals(duckdb::duckdb))) {
+      duckdb::duckdb(shared_home = FALSE)
+    } else {
+      duckdb::duckdb()
+    }
+  }
   load_source <- function(source) {
     cnt <- connector::connector_dbi(
-      duckdb::duckdb(shared_home = FALSE),
+      new_driver(),
       dbdir = file.path(data_path, paste0(source, ".duckdb"))
     )
     withr::defer(DBI::dbDisconnect(cnt$conn, shutdown = TRUE), envir = env)
@@ -50,9 +59,8 @@ local_duckdb_testdata <- function(env = parent.frame()) {
   skip_on_cran()
   skip_if_not_installed("connector")
   skip_if_not_installed("DBI")
-  # duckdb's dbplyr backend needs dbplyr 2.6.0; duckdb 1.5.6 has shared_home
-  skip_if_not_installed("dbplyr", "2.6.0")
-  skip_if_not_installed("duckdb", "1.5.6")
+  skip_if_not_installed("dbplyr")
+  skip_if_not_installed("duckdb")
 
   trial_path <- withr::local_tempdir(.local_envir = env)
   # DM without SEX and AGEU, so some programs can't run. ADSL is in the adam
