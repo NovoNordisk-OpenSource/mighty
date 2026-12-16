@@ -60,12 +60,16 @@ COMPLSFL
 CONV
 copys
 CRAN
+Databricks
 dataframe
 dataset's
 dataset’s
 datasource
 datasourcename
+dbdir
+dbplyr
 deliverables
+deparses
 DMDTC
 DMDY
 Dominik
@@ -73,6 +77,8 @@ dontrun
 dplyr
 DTHDTC
 DTHFL
+duckdb
+DuckDB
 Dxxxx
 emph
 envir
@@ -109,6 +115,7 @@ LBTESTCD
 locf
 LOCF
 macrocytes
+MariaDB
 mdcol
 MDCOL
 MDFLOW
@@ -117,6 +124,7 @@ MDVISIT
 mighty's
 mighty’s
 mightyverse
+mmap
 multiarch
 newfl
 NEWFL
@@ -127,10 +135,13 @@ nomatch
 Nordisk
 notboth
 Novo
+nsmall
 nzchar
 OCCDS
 oldfl
 OLDFL
+ORDINALITY
+OTHERCOL
 PARAMCD
 Parameterizable
 PARAMVAL
@@ -139,6 +150,7 @@ pharmaverseadam
 pharmaversesdtm
 pkgdown
 pmap
+Postgres
 pre
 Pre
 purrr
@@ -154,10 +166,13 @@ RFXENDTC
 RFXSTDTC
 rlang
 rleid
+RMariaDB
 rmarkdown
+RMySQL
 roxygen
 Roxygen
 Roxygenize
+RPostgres
 ruleset
 runnable
 SAFFL
@@ -190,6 +205,7 @@ suppdm
 suppds
 Sweave
 tablename
+TEMPCOL
 testdata
 testthat
 Thomsen
@@ -201,6 +217,7 @@ TRTSDT
 tstrsplit
 un
 ungroup
+unnest
 uppercased
 upstr
 usethis

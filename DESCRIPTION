@@ -1,6 +1,6 @@
 Package: mighty
 Title: Generate CDISC ADaM Programs from Declarative Specifications
-Version: 0.0.0.9051
+Version: 0.0.0.9052
 Authors@R: c(
     person("Matthew", "Phelps", , "mewp@novonordisk.com", role = c("aut", "cre")),
     person("Nicolai", "Skov Johnsen", , "nosj@novonordisk.com", role = "aut"),
@@ -43,6 +43,9 @@ Suggests:
     admiral,
     arrow,
     connector,
+    DBI,
+    dbplyr,
+    duckdb,
     gh,
     pharmaverseadam,
     pharmaversesdtm (>= 0.2.0),

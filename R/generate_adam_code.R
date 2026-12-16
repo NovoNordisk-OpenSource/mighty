@@ -236,8 +236,10 @@ generate_adam_code_study <- function(
   actions_04_org <- organize_actions(actions_03_filter, edges)
   actions_05_read <- add_read_data_actions(actions_04_org)
   actions_06_write <- add_write_data_actions(actions_05_read)
+  # Only the tables the specifications can use are read
   data_context <- as_data_context(
     data_context,
+    tables = needed_domains(actions_06_write),
     call = quote(generate_adam_code())
   )
   actions_07_check <- add_check_executable_status(
