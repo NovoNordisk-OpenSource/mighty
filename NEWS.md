@@ -6,7 +6,7 @@
   out in `executable_programs` when a `data_context` is given. A table only
   counts as available when it is in the connector source named by its type
   (`sdtm`, `adam` or `metadata`), because that is where the generated programs
-  read it from.
+  read it from (#127).
 * `generate_adam_code()` builds the `data_context` much faster, with nothing
   to change on your side (#130):
   - Only the tables the specifications use are looked at; other tables in the
