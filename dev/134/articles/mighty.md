@@ -230,20 +230,20 @@ In this example, there is only a single ADSL program, so printing
 
     #> → No `_documents.yml` file found
     #> → No `_codelists.yml` file found
-    #> → Downloading repo "NovoNordisk-OpenSource/mighty.standards@c6336822c1107b1886a1b35ead562f24735db536"
+    #> → Downloading repo "NovoNordisk-OpenSource/mighty.standards@952834e9a97560d7a7d14d16240250cb2f8de45b"
     #> → Found "age_group_01.R" in "local::./components"
-    #> → Found "mighty_read_data" in "github::NovoNordisk-OpenSource/mighty.standards/components@c6336822c1107b1886a1b35ead562f24735db536"
-    #> → Found "mighty_init_domain" in "github::NovoNordisk-OpenSource/mighty.standards/components@c6336822c1107b1886a1b35ead562f24735db536"
-    #> → Found "mighty_filter_domain" in "github::NovoNordisk-OpenSource/mighty.standards/components@c6336822c1107b1886a1b35ead562f24735db536"
+    #> → Found "mighty_read_data" in "github::NovoNordisk-OpenSource/mighty.standards/components@952834e9a97560d7a7d14d16240250cb2f8de45b"
+    #> → Found "mighty_init_domain" in "github::NovoNordisk-OpenSource/mighty.standards/components@952834e9a97560d7a7d14d16240250cb2f8de45b"
+    #> → Found "mighty_filter_domain" in "github::NovoNordisk-OpenSource/mighty.standards/components@952834e9a97560d7a7d14d16240250cb2f8de45b"
     #> → Found "age_group_01.R" in "local::./components"
-    #> → Found "mighty_col_mutate" in "github::NovoNordisk-OpenSource/mighty.standards/components@c6336822c1107b1886a1b35ead562f24735db536"
-    #> → Found "mighty_write_data" in "github::NovoNordisk-OpenSource/mighty.standards/components@c6336822c1107b1886a1b35ead562f24735db536"
-    #> → Found "mighty_read_data" in "github::NovoNordisk-OpenSource/mighty.standards/components@c6336822c1107b1886a1b35ead562f24735db536"
-    #> → Found "mighty_init_domain" in "github::NovoNordisk-OpenSource/mighty.standards/components@c6336822c1107b1886a1b35ead562f24735db536"
-    #> → Found "mighty_filter_domain" in "github::NovoNordisk-OpenSource/mighty.standards/components@c6336822c1107b1886a1b35ead562f24735db536"
+    #> → Found "mighty_col_mutate" in "github::NovoNordisk-OpenSource/mighty.standards/components@952834e9a97560d7a7d14d16240250cb2f8de45b"
+    #> → Found "mighty_write_data" in "github::NovoNordisk-OpenSource/mighty.standards/components@952834e9a97560d7a7d14d16240250cb2f8de45b"
+    #> → Found "mighty_read_data" in "github::NovoNordisk-OpenSource/mighty.standards/components@952834e9a97560d7a7d14d16240250cb2f8de45b"
+    #> → Found "mighty_init_domain" in "github::NovoNordisk-OpenSource/mighty.standards/components@952834e9a97560d7a7d14d16240250cb2f8de45b"
+    #> → Found "mighty_filter_domain" in "github::NovoNordisk-OpenSource/mighty.standards/components@952834e9a97560d7a7d14d16240250cb2f8de45b"
     #> → Found "age_group_01.R" in "local::./components"
-    #> → Found "mighty_col_mutate" in "github::NovoNordisk-OpenSource/mighty.standards/components@c6336822c1107b1886a1b35ead562f24735db536"
-    #> → Found "mighty_write_data" in "github::NovoNordisk-OpenSource/mighty.standards/components@c6336822c1107b1886a1b35ead562f24735db536"
+    #> → Found "mighty_col_mutate" in "github::NovoNordisk-OpenSource/mighty.standards/components@952834e9a97560d7a7d14d16240250cb2f8de45b"
+    #> → Found "mighty_write_data" in "github::NovoNordisk-OpenSource/mighty.standards/components@952834e9a97560d7a7d14d16240250cb2f8de45b"
     # ADSL-1-read_data -------------------------------------------------------------
     cnt <- connector::connect(config = "_connector.yml")
       DM <- cnt$sdtm$read_cnt(tolower('DM')) |>
