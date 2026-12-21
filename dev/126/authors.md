@@ -21,13 +21,13 @@ Source:
 
 Phelps M, Skov Johnsen N, Thomsen A, Thomsen M, Ślęczka D (2026).
 *mighty: Generate CDISC ADaM Programs from Declarative Specifications*.
-R package version 0.0.0.9050,
+R package version 0.1.0.9000,
 <https://novonordisk-opensource.github.io/mighty/>.
 
     @Manual{,
       title = {mighty: Generate CDISC ADaM Programs from Declarative Specifications},
       author = {Matthew Phelps and Nicolai {Skov Johnsen} and Aksel Thomsen and Michael Hedegaard Thomsen and Dominik Ślęczka},
       year = {2026},
-      note = {R package version 0.0.0.9050},
+      note = {R package version 0.1.0.9000},
       url = {https://novonordisk-opensource.github.io/mighty/},
     }
