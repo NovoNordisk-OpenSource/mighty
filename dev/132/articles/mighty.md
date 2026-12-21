@@ -230,20 +230,20 @@ In this example, there is only a single ADSL program, so printing
 
     #> → No `_documents.yml` file found
     #> → No `_codelists.yml` file found
-    #> → Downloading repo "NovoNordisk-OpenSource/mighty.standards@b3eb6a3833736f015c2fd919ca9f51f22b5cc323"
+    #> → Downloading repo "NovoNordisk-OpenSource/mighty.standards@952834e9a97560d7a7d14d16240250cb2f8de45b"
     #> → Found "age_group_01.R" in "local::./components"
-    #> → Found "mighty_read_data" in "github::NovoNordisk-OpenSource/mighty.standards/components@b3eb6a3833736f015c2fd919ca9f51f22b5cc323"
-    #> → Found "mighty_init_domain" in "github::NovoNordisk-OpenSource/mighty.standards/components@b3eb6a3833736f015c2fd919ca9f51f22b5cc323"
-    #> → Found "mighty_filter_domain" in "github::NovoNordisk-OpenSource/mighty.standards/components@b3eb6a3833736f015c2fd919ca9f51f22b5cc323"
+    #> → Found "mighty_read_data" in "github::NovoNordisk-OpenSource/mighty.standards/components@952834e9a97560d7a7d14d16240250cb2f8de45b"
+    #> → Found "mighty_init_domain" in "github::NovoNordisk-OpenSource/mighty.standards/components@952834e9a97560d7a7d14d16240250cb2f8de45b"
+    #> → Found "mighty_filter_domain" in "github::NovoNordisk-OpenSource/mighty.standards/components@952834e9a97560d7a7d14d16240250cb2f8de45b"
     #> → Found "age_group_01.R" in "local::./components"
-    #> → Found "mighty_col_mutate" in "github::NovoNordisk-OpenSource/mighty.standards/components@b3eb6a3833736f015c2fd919ca9f51f22b5cc323"
-    #> → Found "mighty_write_data" in "github::NovoNordisk-OpenSource/mighty.standards/components@b3eb6a3833736f015c2fd919ca9f51f22b5cc323"
-    #> → Found "mighty_read_data" in "github::NovoNordisk-OpenSource/mighty.standards/components@b3eb6a3833736f015c2fd919ca9f51f22b5cc323"
-    #> → Found "mighty_init_domain" in "github::NovoNordisk-OpenSource/mighty.standards/components@b3eb6a3833736f015c2fd919ca9f51f22b5cc323"
-    #> → Found "mighty_filter_domain" in "github::NovoNordisk-OpenSource/mighty.standards/components@b3eb6a3833736f015c2fd919ca9f51f22b5cc323"
+    #> → Found "mighty_col_mutate" in "github::NovoNordisk-OpenSource/mighty.standards/components@952834e9a97560d7a7d14d16240250cb2f8de45b"
+    #> → Found "mighty_write_data" in "github::NovoNordisk-OpenSource/mighty.standards/components@952834e9a97560d7a7d14d16240250cb2f8de45b"
+    #> → Found "mighty_read_data" in "github::NovoNordisk-OpenSource/mighty.standards/components@952834e9a97560d7a7d14d16240250cb2f8de45b"
+    #> → Found "mighty_init_domain" in "github::NovoNordisk-OpenSource/mighty.standards/components@952834e9a97560d7a7d14d16240250cb2f8de45b"
+    #> → Found "mighty_filter_domain" in "github::NovoNordisk-OpenSource/mighty.standards/components@952834e9a97560d7a7d14d16240250cb2f8de45b"
     #> → Found "age_group_01.R" in "local::./components"
-    #> → Found "mighty_col_mutate" in "github::NovoNordisk-OpenSource/mighty.standards/components@b3eb6a3833736f015c2fd919ca9f51f22b5cc323"
-    #> → Found "mighty_write_data" in "github::NovoNordisk-OpenSource/mighty.standards/components@b3eb6a3833736f015c2fd919ca9f51f22b5cc323"
+    #> → Found "mighty_col_mutate" in "github::NovoNordisk-OpenSource/mighty.standards/components@952834e9a97560d7a7d14d16240250cb2f8de45b"
+    #> → Found "mighty_write_data" in "github::NovoNordisk-OpenSource/mighty.standards/components@952834e9a97560d7a7d14d16240250cb2f8de45b"
     # ******************************************************************************
     # Description:   Creates the ADSL analysis dataset.
     # Input:         DM
@@ -252,8 +252,8 @@ In this example, there is only a single ADSL program, so printing
     #                Modify the specification or source components and regenerate;
     #                do not modify this generated program directly.
     # Programmer:    Not specified
-    # Generated:     2026-12-02T09:49:01Z
-    # Generator:     mighty v0.0.0.9050
+    # Generated:     2026-12-21T12:02:52Z
+    # Generator:     mighty v0.1.0.9000
     # ******************************************************************************
 
     # ADSL-1-read_data -------------------------------------------------------------
