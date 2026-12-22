@@ -11,5 +11,5 @@ external_data:
   - id: MDFLOW
     keys: [STUDYID, AVISITN, TOPICCD]
 repos:
-  - !expr getOption("mighty.test.standards_repo", stop("mighty.test.standards_repo is not set"))
+  - !expr getOption("mighty.test.standards_repo")
   - "fixtures/components"

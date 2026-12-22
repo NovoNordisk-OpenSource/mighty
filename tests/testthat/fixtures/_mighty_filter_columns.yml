@@ -5,4 +5,4 @@ external_data:
   - id: DM_VACCINE
     keys: [USUBJID]
 repos:
-  - !expr getOption("mighty.test.standards_repo", stop("mighty.test.standards_repo is not set"))
+  - !expr getOption("mighty.test.standards_repo")
