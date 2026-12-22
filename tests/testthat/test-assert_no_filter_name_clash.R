@@ -302,15 +302,6 @@ test_that("two other datasets sharing only a join key don't clash", {
 
 # End-to-end tests ---------------------------------------------------------
 
-clash_mighty_yml <- "external_data:
-  - id: LB
-    keys: [STUDYID, USUBJID, LBSEQ]
-  - id: SV
-    keys: [STUDYID, USUBJID, VISITNUM]
-repos:
-  - 'github::NovoNordisk-OpenSource/mighty.standards/components'
-  - 'fixtures/components'"
-
 clash_adlb_yml <- function(population, columns) {
   paste0(
     "id: ADLB
@@ -349,9 +340,13 @@ clash_global_population <- function(filter, depends) {
 }
 
 generate_clash_study <- function(adlb_yml, path_connector_config) {
+  mighty_yml <- readLines(testthat::test_path(
+    "fixtures",
+    "_mighty_assert_no_filter_name_clash.yml"
+  ))
   adam_specifications <- setup_study_dir(list(
     "adlb" = adlb_yml,
-    "_mighty" = clash_mighty_yml
+    "_mighty" = mighty_yml
   ))
   generate_adam_code(
     adam_specifications = adam_specifications,

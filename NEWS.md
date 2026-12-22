@@ -7,6 +7,7 @@
   counts as available when it is in the connector source named by its type
   (`sdtm`, `adam` or `metadata`), because that is where the generated programs
   read it from (#127).
+* Test component repositories now pin `mighty.standards` to v0.1.0 (#136).
 
 # mighty 0.1.0
 

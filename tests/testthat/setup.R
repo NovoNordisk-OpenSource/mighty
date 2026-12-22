@@ -6,6 +6,7 @@ withr::local_options(
     connector.verbosity_level = "quiet",
     mighty.component.verbosity_level = "quiet",
     mighty.metadata.verbosity_level = "quiet",
+    mighty.test.standards_repo = "github::NovoNordisk-OpenSource/mighty.standards/components@v0.1.0",
     styler.quiet = TRUE
   ),
   .local_envir = testthat::teardown_env()
