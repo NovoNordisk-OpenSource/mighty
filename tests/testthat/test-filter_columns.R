@@ -1,13 +1,10 @@
 test_that("Global filter and domain filter are equivalent when same filter use on each domain", {
   # ARRANGE -----------------------------------------------------------------
   path_connector_config <- withr::local_tempdir()
-  mighty_yml <- "external_data:
-  - id: DM
-    keys: [USUBJID]
-  - id: DM_VACCINE
-    keys: [USUBJID]
-repos:
-  - 'github::NovoNordisk-OpenSource/mighty.standards/components'"
+  mighty_yml <- readLines(testthat::test_path(
+    "fixtures",
+    "_mighty_filter_columns.yml"
+  ))
 
   # YAML 1 -----------------------------------------------------------------
   yml_1 <- "

@@ -68,10 +68,13 @@ setup_study_dir <- function(
     )
   }
 
-  mighty_yml <- yaml::yaml.load(paste(
-    yaml_list[["_mighty"]],
-    collapse = "\n"
-  ))
+  mighty_yml <- yaml::yaml.load(
+    paste(
+      yaml_list[["_mighty"]],
+      collapse = "\n"
+    ),
+    eval.expr = TRUE
+  )
   # Prepend so test-local components win over same-named files in other repos
   mighty_yml$repos <- c(extra_repos, mighty_yml$repos)
   # Relative local repos resolve against the working directory, which is not
