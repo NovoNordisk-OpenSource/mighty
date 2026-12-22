@@ -19,6 +19,12 @@ program. The value can be a literal file path or an `!expr`-prefixed R
 expression for runtime evaluation (e.g.,
 `!expr here::here("_connector.yml")`).
 
+To check which data exists today, you can also pass a connector object
+as the `data_context` argument. This is separate from
+`path_connector_config`: mighty uses the object only to read table and
+column names, never the values. See [Missing data
+analysis](https://novonordisk-opensource.github.io/mighty/articles/missing_data_analysis.md).
+
 An example of a generated program can be seen below, where the `cnt`
 object is
 

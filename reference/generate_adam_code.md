@@ -51,10 +51,14 @@ generate_adam_code(
 
 - data_context:
 
-  For internal or advanced use. Internal object describing the data
-  sources available for executable program generation. If `NULL`
-  (default), no data availability check is done, all programs are
-  considered executable, and `executable_programs` matches `programs`.
+  Optional. A `connectors` object from
+  [`connector::connect()`](https://novonordisk-opensource.github.io/connector/reference/connect.html),
+  used to check which SDTM and metadata tables and columns exist. mighty
+  reads only table and column names, not values. When supplied, steps in
+  `executable_programs` that can't run with the available data are
+  commented out. If `NULL` (default), no data availability check is
+  done, all programs are considered executable, and
+  `executable_programs` matches `programs`.
 
 ## Value
 
@@ -81,11 +85,12 @@ A named list containing the complete ADaM program generation results:
 - executable_programs:
 
   Named list of programs that can be executed with the currently
-  available data sources (as determined by `data_context`). Structure
-  identical to `programs` but includes only code where all required
-  input data is available. If `data_context` is NULL, this will match
-  `programs`. Used to identify which ADaM derivations can be generated
-  given the current data availability.
+  available data (as found through `data_context`). Structure identical
+  to `programs`, but steps whose input data is missing are commented
+  out, with a comment above each saying which data is missing. If
+  `data_context` is `NULL`, this will match `programs`. Used to identify
+  which ADaM derivations can be generated given the current data
+  availability.
 
 - executable_program_sequence:
 

@@ -104,10 +104,10 @@ domain or column they use does not exist yet.
 
 To get programs you can run now, pass
 [`generate_adam_code()`](https://novonordisk-opensource.github.io/mighty/reference/generate_adam_code.md)
-a `data_context` describing which SDTM and metadata tables and columns
-exist. mighty then returns two sets of programs: the complete ones,
-which follow the specification, and executable ones, which run on the
-current data. In the executable programs, steps that can’t run yet are
-commented out, with a note saying which data is missing. See [Missing
-data
+your connector object as `data_context`, so mighty can see which SDTM
+and metadata tables and columns exist. mighty then returns two sets of
+programs: the complete ones, which follow the specification, and
+executable ones, which run on the current data. In the executable
+programs, steps that can’t run yet are commented out, with a note saying
+which data is missing. See [Missing data
 analysis](https://novonordisk-opensource.github.io/mighty/articles/missing_data_analysis.md).

@@ -27,7 +27,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">mighty</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9001</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -86,6 +86,7 @@
 
     <p>Mighty in itself does not read any data, but the generated programs will need to connect to a data source to be able to execute. Thus, the programs will use the <a href="https://github.com/NovoNordisk-OpenSource/connector/tree/main?tab=readme-ov-file#readme" class="external-link"><code>connector</code></a> package to connect to study data.</p>
 <p>The <code>path_connector_config</code> argument to <code><a href="../reference/generate_adam_code.html">generate_adam_code()</a></code> is the file path to the connector config file, embedded verbatim into the generated programs. It defaults to <code>"_connector.yml"</code>, the same default as <code><a href="https://novonordisk-opensource.github.io/connector/reference/connect.html" class="external-link">connector::connect()</a></code>. Mighty does not read the file itself — it only embeds the path into the generated code. The file is read later when the generated program runs, and a relative path is resolved from the working directory of the program. The value can be a literal file path or an <code>!expr</code>-prefixed R expression for runtime evaluation (e.g., <code>!expr here::here("_connector.yml")</code>).</p>
+<p>To check which data exists today, you can also pass a connector object as the <code>data_context</code> argument. This is separate from <code>path_connector_config</code>: mighty uses the object only to read table and column names, never the values. See <a href="missing_data_analysis.html">Missing data analysis</a>.</p>
 <p>An example of a generated program can be seen below, where the <code>cnt</code> object is</p>
 <ul>
 <li>created by reading the connector config file at the path specified by <code>path_connector_config</code>,</li>
@@ -260,7 +261,7 @@
 
 
     <footer><div class="pkgdown-footer-left">
-  <p>Developed by Matthew Phelps, Nicolai Skov Johnsen, Aksel Thomsen, Michael Hedegaard Thomsen.</p>
+  <p>Developed by Matthew Phelps, Nicolai Skov Johnsen, Aksel Thomsen, Michael Hedegaard Thomsen, Dominik Ślęczka.</p>
 </div>
 
 <div class="pkgdown-footer-right">

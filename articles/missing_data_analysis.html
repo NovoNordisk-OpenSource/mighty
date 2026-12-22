@@ -27,7 +27,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">mighty</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9001</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -105,14 +105,16 @@
 </section><section class="section level2"><h2 id="workflow">Workflow<a class="anchor" aria-label="anchor" href="#workflow"></a>
 </h2>
 <ol type="1">
+<li><p><strong>Write the full specification.</strong> Include every column and row operation you want, whether or not the data exists yet.</p></li>
 <li>
-<strong>Write the full specification.</strong> Include every column and row operation you want, whether or not the data exists yet.</li>
+<p><strong>Describe the available data.</strong> Pass a <a href="https://github.com/NovoNordisk-OpenSource/connector" class="external-link"><code>connector</code></a> object to <code>generate_adam_code(data_context = ...)</code>. mighty reads only which tables and columns exist, not the values. ADaM domains that mighty builds itself don’t need to exist yet, because their columns come from the specifications.</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">cnt</span> <span class="op">&lt;-</span> <span class="fu">connector</span><span class="fu">::</span><span class="fu"><a href="https://novonordisk-opensource.github.io/connector/reference/connect.html" class="external-link">connect</a></span><span class="op">(</span><span class="st">"_connector.yml"</span><span class="op">)</span></span>
+<span><span class="va">result</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/generate_adam_code.html">generate_adam_code</a></span><span class="op">(</span><span class="st">"study_dir"</span>, data_context <span class="op">=</span> <span class="va">cnt</span><span class="op">)</span></span></code></pre></div>
+</li>
+<li><p><strong>Compare the specification with the data.</strong> mighty checks every step, meaning each derivation, row operation and parameter, against the available data. A step can’t run if a domain or column it needs is missing, or if it depends on another step that can’t run.</p></li>
 <li>
-<strong>Describe the available data.</strong> Build a <code>data_context</code> from a <a href="https://github.com/NovoNordisk-OpenSource/connector" class="external-link"><code>connector</code></a> object and pass it to <code>generate_adam_code(data_context = ...)</code>. mighty reads only which tables and columns exist, not the values. ADaM domains that mighty builds itself don’t need to be in the <code>data_context</code>, because their columns come from the specifications.</li>
-<li>
-<strong>Compare the specification with the data.</strong> mighty checks every step, meaning each derivation, row operation and parameter, against the available data. A step can’t run if a domain or column it needs is missing, or if it depends on another step that can’t run.</li>
-<li>
-<strong>Generate both sets of programs.</strong> <code><a href="../reference/generate_adam_code.html">generate_adam_code()</a></code> returns:
+<p><strong>Generate both sets of programs.</strong> <code><a href="../reference/generate_adam_code.html">generate_adam_code()</a></code> returns:</p>
 <ul>
 <li>
 <code>result$programs</code>: the complete programs, built from the full specification.</li>
@@ -121,7 +123,7 @@
 </ul>
 </li>
 </ol>
-<p>If you don’t pass a <code>data_context</code>, both sets of programs are the same.</p>
+<p>The check is optional. If you don’t pass a <code>data_context</code>, both sets of programs are the same.</p>
 </section><script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
@@ -273,7 +275,7 @@
 
 
     <footer><div class="pkgdown-footer-left">
-  <p>Developed by Matthew Phelps, Nicolai Skov Johnsen, Aksel Thomsen, Michael Hedegaard Thomsen.</p>
+  <p>Developed by Matthew Phelps, Nicolai Skov Johnsen, Aksel Thomsen, Michael Hedegaard Thomsen, Dominik Ślęczka.</p>
 </div>
 
 <div class="pkgdown-footer-right">

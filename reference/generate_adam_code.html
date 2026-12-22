@@ -13,7 +13,7 @@ renders executable R code for ADaM dataset creation."><meta property="og:image" 
 
     <a class="navbar-brand me-2" href="../index.html">mighty</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9001</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -104,10 +104,13 @@ validates dependencies within individual domains.</p></dd>
 
 
 <dt id="arg-data-context">data_context<a class="anchor" aria-label="anchor" href="#arg-data-context"></a></dt>
-<dd><p>For internal or advanced use. Internal object describing
-the data sources available for executable program generation. If <code>NULL</code>
-(default), no data availability check is done, all programs are considered
-executable, and <code>executable_programs</code> matches <code>programs</code>.</p></dd>
+<dd><p>Optional. A <code>connectors</code> object from
+<code><a href="https://novonordisk-opensource.github.io/connector/reference/connect.html" class="external-link">connector::connect()</a></code>, used to check which SDTM and metadata tables and
+columns exist. mighty reads only table and column names, not values. When
+supplied, steps in <code>executable_programs</code> that can't run with the available
+data are commented out. If <code>NULL</code> (default), no data availability check is
+done, all programs are considered executable, and <code>executable_programs</code>
+matches <code>programs</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -127,10 +130,10 @@ provides a detailed view of the execution plan before compilation into complete 
 
 <dt>executable_programs</dt>
 <dd><p>Named list of programs that can be executed with the currently
-available data sources (as determined by <code>data_context</code>). Structure identical to <code>programs</code>
-but includes only code where all required input data is available. If <code>data_context</code>
-is NULL, this will match <code>programs</code>. Used to identify which ADaM derivations can be generated
-given the current data availability.</p></dd>
+available data (as found through <code>data_context</code>). Structure identical to <code>programs</code>, but
+steps whose input data is missing are commented out, with a comment above each saying which
+data is missing. If <code>data_context</code> is <code>NULL</code>, this will match <code>programs</code>. Used to identify
+which ADaM derivations can be generated given the current data availability.</p></dd>
 
 <dt>executable_program_sequence</dt>
 <dd><p><em>For debugging only</em>. Data.table containing the action sequence for executable
@@ -222,7 +225,7 @@ invalid</p></li>
 
 
     <footer><div class="pkgdown-footer-left">
-  <p>Developed by Matthew Phelps, Nicolai Skov Johnsen, Aksel Thomsen, Michael Hedegaard Thomsen.</p>
+  <p>Developed by Matthew Phelps, Nicolai Skov Johnsen, Aksel Thomsen, Michael Hedegaard Thomsen, Dominik Ślęczka.</p>
 </div>
 
 <div class="pkgdown-footer-right">

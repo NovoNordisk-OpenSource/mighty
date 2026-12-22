@@ -27,7 +27,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">mighty</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9001</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -150,7 +150,7 @@
 </section><section class="level2"><h2 id="available-data-optional">Available data (optional)<a class="anchor" aria-label="anchor" href="#available-data-optional"></a>
 </h2>
 <p>While a trial is running, the available data keeps changing until database lock: new SDTM datasets are added, columns appear in existing ones, supplemental qualifier datasets are created or updated, and protocol amendments can add new data points. The programs mighty generates always follow the full ADaM specification, so they fail if a domain or column they use does not exist yet.</p>
-<p>To get programs you can run now, pass <code><a href="../reference/generate_adam_code.html">generate_adam_code()</a></code> a <code>data_context</code> describing which SDTM and metadata tables and columns exist. mighty then returns two sets of programs: the complete ones, which follow the specification, and executable ones, which run on the current data. In the executable programs, steps that can’t run yet are commented out, with a note saying which data is missing. See <a href="missing_data_analysis.html">Missing data analysis</a>.</p>
+<p>To get programs you can run now, pass <code><a href="../reference/generate_adam_code.html">generate_adam_code()</a></code> your connector object as <code>data_context</code>, so mighty can see which SDTM and metadata tables and columns exist. mighty then returns two sets of programs: the complete ones, which follow the specification, and executable ones, which run on the current data. In the executable programs, steps that can’t run yet are commented out, with a note saying which data is missing. See <a href="missing_data_analysis.html">Missing data analysis</a>.</p>
 </section><script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
@@ -303,7 +303,7 @@
 
 
     <footer><div class="pkgdown-footer-left">
-  <p>Developed by Matthew Phelps, Nicolai Skov Johnsen, Aksel Thomsen, Michael Hedegaard Thomsen.</p>
+  <p>Developed by Matthew Phelps, Nicolai Skov Johnsen, Aksel Thomsen, Michael Hedegaard Thomsen, Dominik Ślęczka.</p>
 </div>
 
 <div class="pkgdown-footer-right">
