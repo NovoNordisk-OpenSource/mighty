@@ -13,6 +13,8 @@
   named by its type (`sdtm`, `adam` or `metadata`), because that is
   where the generated programs read it from
   ([\#127](https://github.com/NovoNordisk-OpenSource/mighty/issues/127)).
+- Test component repositories now pin `mighty.standards` to v0.1.0
+  ([\#136](https://github.com/NovoNordisk-OpenSource/mighty/issues/136)).
 
 ## mighty 0.1.0
 
