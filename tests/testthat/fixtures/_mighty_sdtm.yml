@@ -7,5 +7,5 @@ external_data:
   - id: DM_VACCINE
     keys: [STUDYID, USUBJID]
 repos:
-  - "github::NovoNordisk-OpenSource/mighty.standards/components"
+  - !expr getOption("mighty.test.standards_repo")
   - "fixtures/components"
