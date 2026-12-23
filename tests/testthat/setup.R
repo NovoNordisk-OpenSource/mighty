@@ -4,6 +4,7 @@
 withr::local_options(
   .new = list(
     connector.verbosity_level = "quiet",
+    mighty.verbosity_level = "quiet",
     mighty.component.verbosity_level = "quiet",
     mighty.metadata.verbosity_level = "quiet",
     mighty.test.standards_repo = "github::NovoNordisk-OpenSource/mighty.standards/components@v0.1.0",

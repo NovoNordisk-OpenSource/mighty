@@ -85,6 +85,9 @@ data_context <- R6::R6Class(
     #'
     #' @param connector Optional connector object. If provided, tables will be
     #'   automatically initialized from all available datasources.
+    #' @param tables Optional character vector of domain names (upper case,
+    #'   e.g. `"DM"`). Only these tables are read from the connector. `NULL`
+    #'   (default) reads every table.
     #'
     #' @return A new `data_context` object
     #'
@@ -96,8 +99,8 @@ data_context <- R6::R6Class(
     #' # Create empty
     #' dc <- data_context$new()
     #' }
-    initialize = function(connector = NULL) {
-      dc_initialize(connector, private)
+    initialize = function(connector = NULL, tables = NULL) {
+      dc_initialize(connector, private, tables)
     },
 
     #' @description
@@ -294,63 +297,518 @@ data_context <- R6::R6Class(
 )
 
 #' @noRd
-dc_initialize <- function(connector, private) {
+dc_initialize <- function(connector, private, tables = NULL) {
   private$.tables <- list()
   private$.cnt <- connector
+  private$.datasources <- character(0)
   if (!is.null(connector)) {
-    dc_init_tables(NULL, private)
+    dc_init_tables(NULL, private, tables)
   }
 }
 
 #' @noRd
-dc_init_tables <- function(datasourcename, private) {
+zero_row_data_frame <- function(column_names) {
+  structure(
+    rep(list(logical(0)), length(column_names)),
+    names = column_names,
+    class = "data.frame",
+    row.names = integer(0)
+  )
+}
+
+#' Normalize a table name to a domain name
+#'
+#' @description
+#' Upper case, file extension removed (`dm.parquet` becomes `DM`). Used for
+#' connector listings and for the `tables` argument.
+#'
+#' @noRd
+dc_table_name <- function(x) {
+  toupper(sub("\\.[^.]+$", "", x))
+}
+
+#' Build the tables from the connectors
+#'
+#' @description
+#' One route per source, see `dc_source_columns()`. Tables read one by one
+#' keep their column types and labels; tables from the catalog get zero-row
+#' logical columns (types aren't used by the generation).
+#'
+#' @param datasourcename `NULL` for every source in the connectors, or one
+#'   source name.
+#' @param tables `NULL` to read every listed table, or the domain names to
+#'   read (compared with `dc_table_name()` of the listed names).
+#'
+#' @noRd
+dc_init_tables <- function(datasourcename, private, tables = NULL) {
   if (!is.null(datasourcename)) {
     private$.datasources <- c(datasourcename)
   } else {
-    private$.datasources <- dc_get_datasource_names(private)
+    private$.datasources <- names(private$.cnt)
   }
   for (ds in private$.datasources) {
     zephyr::msg_debug(paste0("Adding tables from ", ds))
-    if (!is.null(private$.cnt[[ds]])) {
-      for (tbl in (private$.cnt[ds])) {
-        datasets <- tbl$list_content_cnt()
-        if (length(datasets) == 0) {
-          zephyr::msg_debug(paste0("No data in ", ds))
-        } else {
-          for (domain in datasets) {
-            domain_name <- toupper(sub("\\.[^.]+$", "", domain))
-            variables <- tbl$tbl_cnt(domain) |>
-              utils::head(0) |>
-              dplyr::collect()
-            table <- table_metadata$new(
-              name = domain_name,
-              datasource = ds,
-              variables = variables
-            )
-            private$.tables[[paste0(ds, ".", domain_name)]] <- table
-            zephyr::msg_debug(paste0(
-              "Adding ",
-              ds,
-              ".",
-              domain_name,
-              " from ",
-              domain
-            ))
-          }
-        }
-      }
-    } else {
+    source <- private$.cnt[[ds]]
+    if (is.null(source)) {
       zephyr::msg_debug(paste0("No datasource '", ds, "'."))
+      next
+    }
+    result <- dc_source_columns(source, ds, tables)
+    n_tables <- length(result$listed)
+    seconds <- format(round(result$seconds, 1), nsmall = 1)
+    route <- result$route
+    if (n_tables == 0 && result$n_listed == 0) {
+      zephyr::msg_debug(paste0("No data in ", ds))
+    } else if (n_tables == 0) {
+      n_listed <- result$n_listed
+      zephyr::msg_debug("{ds}: no needed tables ({n_listed} listed)")
+    } else {
+      zephyr::msg_debug("{ds}: {route}, {n_tables} table{?s}, {seconds} s")
+    }
+    for (name in result$listed) {
+      domain_name <- dc_table_name(name)
+      variables <- result$headers[[name]]
+      if (is.null(variables)) {
+        variables <- zero_row_data_frame(
+          result$columns$column_name[result$columns$table_name == name]
+        )
+      }
+      private$.tables[[paste0(ds, ".", domain_name)]] <- table_metadata$new(
+        name = domain_name,
+        datasource = ds,
+        variables = variables
+      )
+      zephyr::msg_debug(paste0("Adding ", ds, ".", domain_name, " from ", name))
     }
   }
 }
 
+#' Find the columns of the needed tables of one source
+#'
+#' @description
+#' Chooses the route automatically:
+#' 1. List the source and keep the needed tables.
+#' 2. Not a `ConnectorDBI` (e.g. files): read each needed table
+#'    (`dc_read_header()`).
+#' 3. `ConnectorDBI`: one `information_schema.columns` query for the needed
+#'    tables (`dc_catalog_columns()`). If there is no known schema, or the
+#'    query fails, read each table instead.
+#' 4. Needed tables the catalog has no columns for are read one by one.
+#'
+#' With `options(mighty.data_context_canary = TRUE)`, one table per source
+#' that used the catalog is also read directly and the column names are
+#' compared. On a mismatch, it warns and reads every table of that source.
+#' If the canary read itself fails (e.g. no read permission), it warns and
+#' keeps the catalog result.
+#'
+#' Written so it can become a connector method later.
+#'
+#' @param source A connector, e.g. `cnt$sdtm`.
+#' @param datasource Its name in the connectors object.
+#' @param tables `NULL` for every listed table, or the domain names to read.
+#'
+#' @return A list:
+#'   - `columns`: data frame with `datasource`, `table_name` (as listed) and
+#'     `column_name`, one row per column, in column order;
+#'   - `headers`: zero-row data frames of the tables read one by one, named
+#'     by the listed name;
+#'   - `listed`: the needed listed names, in listing order;
+#'   - `n_listed`: the number of tables the source lists, needed or not;
+#'   - `route`: a label for the debug message;
+#'   - `seconds`: the time taken.
+#'
+#' @noRd
+dc_source_columns <- function(source, datasource, tables = NULL) {
+  start <- Sys.time()
+  all_listed <- unique(as.character(source$list_content_cnt()))
+  listed <- dc_needed_listing(all_listed, tables)
+  result <- dc_route_columns(source, datasource, listed)
+  result$listed <- listed
+  result$n_listed <- length(all_listed)
+  result$seconds <- as.numeric(difftime(Sys.time(), start, units = "secs"))
+  result
+}
+
+#' @noRd
+dc_route_columns <- function(source, datasource, listed) {
+  per_table <- function(names, route) {
+    headers <- stats::setNames(
+      lapply(names, \(name) dc_read_header(source, name)),
+      names
+    )
+    list(
+      columns = dc_header_rows(datasource, headers),
+      headers = headers,
+      route = route
+    )
+  }
+  if (length(listed) == 0) {
+    return(per_table(character(0), "no needed tables"))
+  }
+  if (!inherits_connector_class(source, "ConnectorDBI")) {
+    return(per_table(listed, "per-table (not a DBI source)"))
+  }
+
+  # Only the catalog route is guarded: errors of the per-table reads propagate
+  catalog <- tryCatch(
+    dc_catalog_columns(source, listed),
+    error = function(e) e
+  )
+  if (inherits(catalog, "error")) {
+    # Logged here rather than in the handler, so the handler has no side effects
+    message <- conditionMessage(catalog)
+    zephyr::msg_debug(
+      "{datasource}: catalog query failed, reading tables one by one: {message}"
+    )
+    return(per_table(listed, "per-table (catalog query failed)"))
+  }
+  if (is.null(catalog)) {
+    return(per_table(listed, "per-table (no default schema known)"))
+  }
+
+  found <- listed[listed %in% catalog$table_name]
+  missing <- listed[!listed %in% found]
+  if (
+    isTRUE(getOption("mighty.data_context_canary", FALSE)) &&
+      length(found) > 0 &&
+      !dc_canary_matches(source, datasource, found[[1]], catalog)
+  ) {
+    return(per_table(listed, "per-table (canary mismatch)"))
+  }
+
+  read <- per_table(missing, NULL)
+  catalog <- catalog[catalog$table_name %in% found, , drop = FALSE]
+  columns <- rbind(
+    data.frame(
+      datasource = rep(datasource, nrow(catalog)),
+      table_name = catalog$table_name,
+      column_name = catalog$column_name
+    ),
+    read$columns
+  )
+  route <- if (length(missing) == 0) {
+    "catalog query"
+  } else {
+    paste0(
+      "catalog query + per-table for ",
+      length(missing),
+      if (length(missing) == 1) " table" else " tables"
+    )
+  }
+  list(columns = columns, headers = read$headers, route = route)
+}
+
+#' @noRd
+dc_header_rows <- function(datasource, headers) {
+  column_name <- lapply(headers, names)
+  n <- lengths(column_name)
+  data.frame(
+    datasource = rep(datasource, sum(n)),
+    table_name = rep(names(headers), n),
+    column_name = as.character(unlist(column_name, use.names = FALSE))
+  )
+}
+
+#' Compare the catalog's column names with a direct read of one table
+#'
+#' @return `TRUE` if they match, or if the read fails (with a warning: the
+#'   canary is a development check and must not stop the run). Otherwise warns
+#'   and returns `FALSE`.
+#'
+#' @noRd
+dc_canary_matches <- function(source, datasource, table, catalog) {
+  key <- paste0(datasource, ".", table)
+  header <- tryCatch(dc_read_header(source, table), error = function(e) e)
+  if (inherits(header, "error")) {
+    cli::cli_warn(
+      c(
+        "Canary read of {.val {key}} failed, so its column names were not compared.",
+        "x" = conditionMessage(header),
+        "i" = "Keeping the columns from {.code information_schema}."
+      ),
+      call = NULL
+    )
+    return(TRUE)
+  }
+  read_names <- names(header)
+  catalog_names <- catalog$column_name[catalog$table_name == table]
+  only_catalog <- setdiff(catalog_names, read_names)
+  only_read <- setdiff(read_names, catalog_names)
+  if (length(only_catalog) == 0 && length(only_read) == 0) {
+    return(TRUE)
+  }
+  cli::cli_warn(
+    c(
+      "Column names from {.code information_schema} for {.val {key}} differ from a direct read.",
+      "x" = if (length(only_catalog) > 0) {
+        "Only in {.code information_schema}: {.val {only_catalog}}."
+      },
+      "x" = if (length(only_read) > 0) "Only in the read: {.val {only_read}}.",
+      "i" = "Reading the tables of {.val {datasource}} one by one instead."
+    ),
+    call = NULL
+  )
+  FALSE
+}
+
+#' Query the column names of the listed tables from `information_schema`
+#'
+#' @description
+#' One query, in chunks of 500 names. With `catalog` and `schema` fields the
+#' schema and table names are lower-cased (`"ADSL"` finds `adsl` and is
+#' returned as `"ADSL"`); otherwise they must match exactly. Names that are also a
+#' DuckDB temporary table are left out, so they are read one by one.
+#'
+#' Known limit: the first-schema rule only sees what the catalog returns. If an
+#' earlier schema in the search order has a same-named object the catalog does
+#' not show (a Postgres materialized view, or a table without privileges), the
+#' columns of the table in the later schema are returned, while an unqualified
+#' read uses the earlier object. DuckDB resolves names ignoring case, but the
+#' temporary-table check compares them exactly, so a temporary `DM` next to a
+#' permanent `dm` is not detected and `dm` gets the permanent table's columns.
+#'
+#' @param source A `ConnectorDBI`.
+#' @param listed Table names as listed by the source.
+#'
+#' @return `NULL` if no schema is known for the source, otherwise a data frame
+#'   with `table_name` and `column_name`, one row per column, tables in the
+#'   order of `listed` and columns in table order. Errors propagate (the caller
+#'   falls back to reading each table).
+#'
+#' @noRd
+dc_catalog_columns <- function(source, listed) {
+  conn <- source$conn
+  scope <- dc_catalog_scope(source)
+  if (is.null(scope) || length(scope$schemas) == 0) {
+    return(NULL)
+  }
+  # Quoted like the connectors quote their reads; never paste quotes in, since
+  # Spark (ANSI mode off) reads "x" as a string
+  reference <- DBI::dbQuoteIdentifier(
+    conn,
+    if (is.null(scope$catalog)) {
+      DBI::Id(schema = "information_schema", table = "columns")
+    } else {
+      DBI::Id(
+        catalog = scope$catalog,
+        schema = "information_schema",
+        table = "columns"
+      )
+    }
+  )
+  quote_list <- function(x) {
+    paste(DBI::dbQuoteString(conn, x), collapse = ", ")
+  }
+  # With `ignore_case`, lower-case the names in R rather than LOWER() in SQL:
+  # LOWER() on the catalog columns keeps the engine from filtering by name
+  ignore_case <- isTRUE(scope$ignore_case)
+  table_key <- function(x) if (ignore_case) tolower(x) else x
+  where <- paste0(
+    "table_schema IN (",
+    quote_list(table_key(scope$schemas)),
+    ")"
+  )
+  if (!is.null(scope$table_catalog)) {
+    where <- paste0(
+      where,
+      " AND table_catalog = ",
+      DBI::dbQuoteString(conn, scope$table_catalog)
+    )
+  }
+  if (!is.null(scope$temp_catalog)) {
+    # A temporary table shadows a table of the same name in the catalog: leave
+    # those names to the per-table reads
+    where <- paste0(
+      where,
+      " AND table_name NOT IN (SELECT table_name FROM information_schema.tables",
+      " WHERE table_catalog = ",
+      DBI::dbQuoteString(conn, scope$temp_catalog),
+      ")"
+    )
+  }
+  # With `ignore_case`, "ADSL" finds the table `adsl`, as a read of "ADSL"
+  # does. Each table is queried once, then returned under every listed
+  # spelling.
+  keys <- unique(table_key(listed))
+  chunks <- split(keys, ceiling(seq_along(keys) / 500))
+  rows <- lapply(chunks, function(chunk) {
+    x <- dc_query(
+      conn,
+      paste0(
+        "SELECT table_schema, table_name, column_name, ordinal_position",
+        " FROM ",
+        reference,
+        " WHERE ",
+        where,
+        " AND table_name IN (",
+        quote_list(chunk),
+        ")"
+      )
+    )
+    # MySQL returns upper-case headers
+    names(x) <- tolower(names(x))
+    data.frame(
+      table_schema = as.character(x$table_schema),
+      table_name = as.character(x$table_name),
+      column_name = trimws(as.character(x$column_name)),
+      ordinal_position = as.numeric(x$ordinal_position)
+    )
+  })
+  x <- do.call(rbind, unname(rows))
+  # A table in several schemas: keep the first schema in search order, the one
+  # an unqualified name resolves to
+  rank <- if (ignore_case) {
+    match(tolower(x$table_schema), tolower(scope$schemas))
+  } else {
+    match(x$table_schema, scope$schemas)
+  }
+  x <- x[!is.na(rank), , drop = FALSE]
+  rank <- rank[!is.na(rank)]
+  found <- table_key(x$table_name)
+  if (nrow(x) > 0) {
+    keep <- rank == stats::ave(rank, found, FUN = min)
+    x <- x[keep, , drop = FALSE]
+    found <- found[keep]
+  }
+  # Rows of each listed name, in column order, under the listed spelling
+  in_order <- order(x$ordinal_position)
+  rows <- unname(split(in_order, found[in_order])[table_key(listed)])
+  data.frame(
+    table_name = rep(listed, lengths(rows)),
+    column_name = x$column_name[unlist(rows)]
+  )
+}
+
+#' Where the tables of a DBI source live
+#'
+#' @description
+#' From the connector's `catalog` and `schema` fields (connector.databricks),
+#' otherwise from the connection (`dc_default_schema()`). With the fields, the
+#' schema and table names are lower-cased and matched exactly: Unity Catalog
+#' stores names in lower case, while users may write them in upper case. A name
+#' a catalog stores in another case is missed and read on its own. A schema
+#' from the connection is the stored name, so it is matched exactly.
+#'
+#' @return `NULL`, or a list with `catalog` (for the `information_schema`
+#'   reference, or `NULL`), `table_catalog` (a `table_catalog` filter, or
+#'   `NULL`), `schemas` (in resolution order), `ignore_case` and `temp_catalog`
+#'   (the catalog of temporary tables that shadow the tables in `schemas`, or
+#'   `NULL`).
+#'
+#' @noRd
+dc_catalog_scope <- function(source) {
+  catalog <- dc_string_field(source, "catalog")
+  schema <- dc_string_field(source, "schema")
+  if (!is.null(catalog) && !is.null(schema)) {
+    return(list(
+      catalog = catalog,
+      table_catalog = NULL,
+      schemas = schema,
+      ignore_case = TRUE
+    ))
+  }
+  dc_default_schema(source$conn)
+}
+
+#' @noRd
+dc_string_field <- function(source, name) {
+  x <- source[[name]]
+  if (is.character(x) && length(x) == 1 && !is.na(x) && nzchar(x)) x else NULL
+}
+
+#' Default schema of a connection, by engine
+#'
+#' @description
+#' Only engines verified locally: DuckDB, Postgres (RPostgres) and MySQL or
+#' MariaDB (RMariaDB, RMySQL). Others, e.g. SQL Server or Snowflake through
+#' odbc, return `NULL` and take the per-table route.
+#'
+#' @return See `dc_catalog_scope()`.
+#'
+#' @noRd
+dc_default_schema <- function(conn) {
+  if (inherits(conn, "duckdb_connection")) {
+    # DuckDB can have several databases attached, and its information_schema
+    # shows all of them. Temporary tables live in the catalog `temp`, which an
+    # unqualified name resolves to first.
+    x <- dc_query(
+      conn,
+      "SELECT current_database() AS db, current_schema() AS sch"
+    )
+    return(list(
+      catalog = NULL,
+      table_catalog = as.character(x$db),
+      schemas = as.character(x$sch),
+      temp_catalog = "temp"
+    ))
+  }
+  if (inherits(conn, "PqConnection")) {
+    # The search path in order, including pg_temp: an unqualified name resolves
+    # to the first schema that has the table, and a temporary table shadows a
+    # permanent one
+    x <- dc_query(
+      conn,
+      paste(
+        "SELECT s.name FROM unnest(current_schemas(true))",
+        "WITH ORDINALITY AS s(name, position) ORDER BY s.position"
+      )
+    )
+    return(list(
+      catalog = NULL,
+      table_catalog = NULL,
+      schemas = as.character(x[[1]])
+    ))
+  }
+  if (inherits(conn, c("MariaDBConnection", "MySQLConnection"))) {
+    x <- dc_query(conn, "SELECT DATABASE() AS db")
+    schema <- as.character(x[[1]])
+    return(list(
+      catalog = NULL,
+      table_catalog = NULL,
+      schemas = schema[!is.na(schema)]
+    ))
+  }
+  NULL
+}
+
+#' Run a query (a wrapper so tests can count queries)
+#' @noRd
+dc_query <- function(conn, sql) {
+  DBI::dbGetQuery(conn, sql)
+}
+
+#' Keep the needed tables of a source's listing
+#'
+#' @param listed The source's listing, deduplicated (some engines list a table
+#'   once per schema, e.g. DuckDB).
+#'
+#' @noRd
+dc_needed_listing <- function(listed, tables = NULL) {
+  if (!is.null(tables)) {
+    listed <- listed[dc_table_name(listed) %in% toupper(tables)]
+  }
+  listed
+}
+
+#' Read the columns of one table, without its rows
+#'
+#' @description
+#' The per-table route. Errors propagate, so a table that can't be read stops
+#' the generation as before, instead of silently counting as missing.
+#'
+#' @noRd
+dc_read_header <- function(source, name) {
+  source$tbl_cnt(name) |>
+    utils::head(0) |>
+    dplyr::collect()
+}
+
 #' @noRd
 dc_get_datasource_names <- function(private) {
-  if (is.null(private$.cnt)) {
+  if (is.null(private$.datasources)) {
     return(character(0))
   }
-  return(names(private$.cnt))
+  private$.datasources
 }
 
 #' @noRd
@@ -461,17 +919,19 @@ dc_print <- function(self, private) {
 #'
 #' @param x `NULL`, a `connectors` object from `connector::connect()`, or a
 #'   `data_context` object.
+#' @param tables `NULL` to read every table, or the domain names the
+#'   specifications use (`needed_domains()`); other tables are not read.
 #' @param call The calling environment, used in the error message.
 #'
 #' @return `NULL` if `x` is `NULL`, otherwise a `data_context` object.
 #'
 #' @noRd
-as_data_context <- function(x, call = rlang::caller_env()) {
+as_data_context <- function(x, tables = NULL, call = rlang::caller_env()) {
   check_data_context(x, call = call)
   if (is.null(x) || inherits(x, "data_context")) {
     return(x)
   }
-  data_context$new(x)
+  data_context$new(x, tables = tables)
 }
 
 #' Check the type of the `data_context` argument
