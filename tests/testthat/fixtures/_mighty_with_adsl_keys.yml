@@ -13,5 +13,5 @@ external_data:
   - id: MDFLOW
     keys: [STUDYID, AVISITN, TOPICCD]
 repos:
-  - "github::NovoNordisk-OpenSource/mighty.standards/components"
+  - !expr getOption("mighty.test.standards_repo")
   - "fixtures/components"
